@@ -127,6 +127,7 @@ cd backend && .venv/Scripts/python -m uvicorn sart.api.app:app --port 8000   # A
 # web
 cd web && npm install
 cd web && npm run build && npm run lint && npx vitest run   # compilar, estilo, pruebas
+npm --prefix web run lighthouse                      # compilar y auditar /red (móvil, 3 corridas); informes en web/.lighthouseci/
 cd web && npm run dev                         # → http://localhost:5173
 ```
 

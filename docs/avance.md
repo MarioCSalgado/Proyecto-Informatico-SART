@@ -54,8 +54,20 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
   precisión 0,717 y sensibilidad 0,653; cobertura 91,0 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la
   precisión (pendientes #58).
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
-- TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
-  solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
+- TC-08 (28/11): 70 usuarios virtuales durante 300 s, con sesiones distintas, sobre `/auth/yo`, `/referencias`
+  y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global de 207 ms
+  (70, 88 y 305 ms por ruta, respectivamente). Arnés: `herramientas/pruebas_carga_tc08.mjs`.
+- Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
+  accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
+  Informes locales: `web/.lighthouseci/`. Sigue pendiente ejecutar el escenario de carga `vista-red`.
+- El arnés TC-08 ahora tiene un escenario `vista-red`: cada usuario virtual solicita `/red`, vuelve a validar su
+  sesión con `/api/auth/yo` y carga referencias y centros por `/api/referencias` y `/api/centros/estado`.
+  Esto mide la vista que presenta los datos de la red, no el envío de boletines por correo (RF-8/TC-18).
+  Ejecutar `.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo` con la aplicación local en
+  `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`. Falta ejecutar los 300 s del nuevo flujo.
+- Preliminar de `vista-red` (29/11, 30 s, 70 sesiones únicas en Compose): 195 solicitudes exitosas, 125
+  timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumple los
+  umbrales; TC-08 sigue abierto y requiere diagnosticar la respuesta de la API antes de repetir los 300 s.
 
 ## Qué falta
 
@@ -66,7 +78,7 @@ Las tareas T1 a T12 están integradas. Queda:
 | Confirmar con el equipo la propuesta de T14 (#18, #22, #24, #34, #38, #40, #42) y pasarla al informe | T14 |
 | Elegir el proveedor del LLM para el boletín (#12); mientras, sale la plantilla con las mismas cifras | RF-8, TC-18 |
 | Backtest del historial con el invierno 2025: la corrida semanal todavía no sabe pronosticar semanas pasadas | RF-10, TC-19 |
-| TC-08 sobre el boletín y Lighthouse móvil con 4G; TC-10 con 3 a 5 personas | TC-08, TC-10 |
+| Diagnosticar y repetir el escenario de carga `vista-red` durante 300 s (TC-08); TC-10 con 3 a 5 personas | TC-08, TC-10 |
 | Medir TC-12 cuando haya días de pronóstico de MP2,5 guardados; decidir qué hacer con las comunas sin pronóstico (Open-Meteo es un solo punto) | RF-4, TC-12 |
 | Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
 | Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
