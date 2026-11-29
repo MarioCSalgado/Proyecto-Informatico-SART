@@ -12,11 +12,14 @@ export const PERMISOS = {
   ver_mi_centro:          ['Jefatura'],
   ver_todos_los_centros:  ['Subdirector', 'Administrador'],
 
+  // RF-10: el historial aplica el mismo alcance por centro que RF-7.
+  ver_historial_alertas:  ['Jefatura', 'Subdirector', 'Administrador'],
+
   // RF-15: acuse con el botón «Confirmar lectura»
   confirmar_lectura:      ['Jefatura'],
 
-  // RF-11: exportación CSV de sus centros
-  exportar_csv:           ['Jefatura'],
+  // RF-11: exportación CSV de los centros que cada uno ve (la Jefatura, solo los suyos; lo filtra la API)
+  exportar_csv:           ['Jefatura', 'Subdirector', 'Administrador'],
 
   // RF-9 y RF-16: cuentas, centros asignados, umbrales y supuestos (con MFA, RNF-S-1)
   administrar_cuentas:    ['Administrador'],

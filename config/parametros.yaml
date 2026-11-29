@@ -9,6 +9,9 @@ horarios:                    # RF-1, RF-2, RF-4, RNF-D-3
   pronostico: "06:00"        # lunes
   alerta_ambiental: "07:00"  # diaria
   boletin_limite: "08:00"    # el boletín del lunes debe salir antes de esta hora
+  dia_semanal: lunes         # RB-4: el pronóstico y el boletín salen los lunes
+  boletin: "07:30"           # lunes, después del pronóstico y antes de boletin_limite (supuesto, T11)
+  seguimiento_cada_minutos: 60  # RB-2: cada cuánto se revisa el reenvío (24 h) y el escalamiento (48 h) (T11)
 
 escenario:                   # §2.3
   comunas: [Concepción, Coronel, Chiguayante, Hualpén, Hualqui, Lota, Penco, San Pedro de la Paz, Talcahuano, Tomé]
@@ -66,6 +69,18 @@ catalogo:                    # CI-3, RB-5 · asignación manual por comuna del n
     "Cerro Merquín": {comuna: Coronel, fuente: SINCA}         # código SINCA por verificar
     "Coronel Norte": {comuna: Coronel, fuente: SINCA}         # código SINCA por verificar
     "Open-Meteo Concepción": {comuna: Concepción, fuente: Open-Meteo, latitud: -36.83, longitud: -73.05}
+    # RF-4: un punto de pronóstico de MP2,5 por comuna (promedio de las coordenadas de sus centros de urgencia en
+    # el DEIS). La grilla de Open-Meteo (CAMS) agrupa las 10 comunas en 4 series distintas (pendientes #59):
+    # Concepción, Talcahuano, Hualpén, Chiguayante y San Pedro de la Paz; Coronel y Lota; Penco y Hualqui; Tomé.
+    "Open-Meteo Talcahuano": {comuna: Talcahuano, fuente: Open-Meteo, latitud: -36.735, longitud: -73.111}
+    "Open-Meteo Hualpén": {comuna: Hualpén, fuente: Open-Meteo, latitud: -36.791, longitud: -73.105}
+    "Open-Meteo Chiguayante": {comuna: Chiguayante, fuente: Open-Meteo, latitud: -36.936, longitud: -73.024}
+    "Open-Meteo San Pedro de la Paz": {comuna: San Pedro de la Paz, fuente: Open-Meteo, latitud: -36.849, longitud: -73.129}
+    "Open-Meteo Coronel": {comuna: Coronel, fuente: Open-Meteo, latitud: -37.009, longitud: -73.152}
+    "Open-Meteo Lota": {comuna: Lota, fuente: Open-Meteo, latitud: -37.085, longitud: -73.156}
+    "Open-Meteo Penco": {comuna: Penco, fuente: Open-Meteo, latitud: -36.731, longitud: -72.983}
+    "Open-Meteo Tomé": {comuna: Tomé, fuente: Open-Meteo, latitud: -36.599, longitud: -72.952}
+    "Open-Meteo Hualqui": {comuna: Hualqui, fuente: Open-Meteo, latitud: -36.974, longitud: -72.937}
   estacion_por_comuna:       # comunas sin estación propia usan la más cercana (REVISAR, CI-3)
     Concepción: Kingston College
     Chiguayante: Punteras
@@ -80,11 +95,15 @@ catalogo:                    # CI-3, RB-5 · asignación manual por comuna del n
   tipos_establecimiento:     # TipoEstablecimientoGlosa del registro → tipo de §5.1 (pendientes #5); el resto no se carga
     "Hospital": hospital
     "Servicio de Atención Primaria de Urgencia (SAPU)": SAPU
+    "Servicio de Atención Primaria de Urgencia de Alta Resolutividad (SAR)": SAR
     "Servicio de Urgencia de Alta Resolución (SAR)": SAR
     "Servicio de Urgencia Rural (SUR)": SUR
 
 ingesta:                     # RF-1, RNF-M-3
   causas:                    # inicio de la glosa del DEIS → clave guardada; el resto (hospitalizaciones, totales) no se carga
+    "IRA Alta (J00-J06)": ira_alta
+    "TOTAL ATENCIONES POR COVID-19, Virus Identificado U07.1": covid_identificado
+    "TOTAL ATENCIONES POR COVID-19 Virus no Identificado U07.2": covid_no_identificado
     "Infección respiratoria aguda alta": ira_alta
     "Influenza": influenza
     "Neumonía": neumonia
@@ -113,6 +132,12 @@ auditoria:                   # RNF-S-4
 
 cuentas:                     # RF-16, RNF-S-1 (supuestos nuevos: ver docs/pendientes_informe.md)
   version_texto_finalidad: "2026-1"   # versión del texto de §5.3 que acepta el funcionario
+  # Texto que el funcionario lee antes de aceptar (§5.3). Si cambia, subir version_texto_finalidad.
+  texto_finalidad: >-
+    SART guarda su nombre, correo institucional, rol y centros asignados solo para darle acceso según su rol
+    y enviarle las notificaciones de alertas (RF-5, RF-7). No se usan para otro fin. Se conservan mientras la
+    cuenta esté activa y se eliminan al darla de baja o al terminar el proyecto. Puede pedir conocerlos,
+    corregirlos o eliminarlos al administrador (Ley 19.628 y Ley 21.719).
   largo_minimo_contrasena: 12
 
 sesion:                      # RNF-S-1
@@ -149,3 +174,28 @@ respaldo:                    # RNF-D-2, TC-14 (RPO 24 h, RTO 2 h)
   tablas_sin_datos:          # fuentes públicas: se vuelven a descargar (RNF-D-2); se respalda solo su estructura
     - consulta_semanal
     - medicion
+
+descarga:
+  timeout_segundos: 300
+  maximo_bytes: 268435456
+  espera_reintento_segundos: 1
+  deis_url: "https://datos.gob.cl/dataset/606ef5bb-11d1-475b-b69f-b980da5757f4/resource/ae6c9887-106d-4e98-8875-40bf2b836041/download/at_urg_respiratorio_semanal.parquet"
+  sinca:
+    desde: "2009-08-12"
+    retraso_dias: 2  # Margen inicial: reproduce el rango hasta 15/11 de la exportación que funcionó el 17/11.
+    # El atraso real de publicación no está medido; este valor es configurable.
+    estaciones:
+      "Kingston College": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/827/Cal/PM25//PM25.diario.diario.ic&from=090812&to=261115&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+      "Cerro Merquín": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/831/Cal/PM25//PM25.diario.diario.ic&from=091007&to=260905&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+      "Coronel Norte": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/878/Cal/PM25//PM25.diario.diario.ic&from=191130&to=251130&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+      "Hualqui": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/841/Cal/PM25//PM25.diario.diario.ic&from=161126&to=261115&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+      "JUNJI": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/804/Cal/PM25//PM25.diario.diario.ic&from=111229&to=260629&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+      "Punteras": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/854/Cal/PM25//PM25.diario.diario.ic&from=091006&to=260927&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+  open_meteo:
+    estacion_principal: "Open-Meteo Concepción"  # clima del panel y par de Kingston College en TC-12
+    latitud: -36.83          # punto del clima (el de la estación principal)
+    longitud: -73.05
+    retraso_clima_dias: 7
+    dias_pronostico: 5
+    clima_url: "https://archive-api.open-meteo.com/v1/archive"
+    pronostico_url: "https://air-quality-api.open-meteo.com/v1/air-quality"
