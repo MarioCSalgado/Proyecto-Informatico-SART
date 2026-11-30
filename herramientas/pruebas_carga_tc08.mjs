@@ -89,6 +89,11 @@ export function resumenEndpoint(resultados, duracion) {
   }
 }
 
+export function programarProximaSolicitud(proximaSolicitud, ahora, escenario, cantidadObjetivos) {
+  const intervaloUsuario = INTERVALO_USUARIO_MS * (escenario === 'vista-red' ? cantidadObjetivos : 1)
+  return proximaSolicitud < ahora ? ahora + intervaloUsuario : proximaSolicitud
+}
+
 export function validarCookies(cookies) {
   if (cookies.length !== USUARIOS_VIRTUALES) {
     throw new Error(`Se requieren ${USUARIOS_VIRTUALES} cookies de sesión para simular usuarios distintos.`)
@@ -214,7 +219,7 @@ async function cargarUsuario(objetivos, cookie, indice, inicio, fin, resultados,
 
     proximaSolicitud += intervaloUsuario
     const ahora = performance.now()
-    if (proximaSolicitud < ahora) proximaSolicitud = ahora + INTERVALO_USUARIO_MS
+    proximaSolicitud = programarProximaSolicitud(proximaSolicitud, ahora, escenario, objetivosUsuario.length)
     const tiempoHastaProxima = proximaSolicitud - performance.now()
     const tiempoRestante = fin - performance.now()
     if (tiempoRestante > 0) await esperar(Math.min(tiempoHastaProxima, tiempoRestante))

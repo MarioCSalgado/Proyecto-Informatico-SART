@@ -20,13 +20,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from sart.api.dependencias import SesionDB, UsuarioActual
+from sart.api.dependencias import ParametrosVigentes, SesionDB, UsuarioActual
 from sart.db.auditoria import registrar_auditoria
 from sart.db.estado_centros import centros_visibles, estado_de_centros
 from sart.db.modelos import CentroSalud
-from sart.db.supuestos import parametros_vigentes
 from sart.dominio.roles import Rol
-from sart.parametros import cargar_parametros
 
 router = APIRouter(prefix="/centros", tags=["centros"])
 
@@ -105,22 +103,26 @@ class EstadoCentro(BaseModel):
     ultimas_semanas: list[SemanaObservada]
 
 
-def fecha_de_hoy() -> date:
+def fecha_de_hoy(parametros: ParametrosVigentes) -> date:
     """Hoy en la zona horaria de SART. Es una dependencia para que las pruebas fijen el día."""
-    return pd.Timestamp.now(tz=cargar_parametros()["zona_horaria"]).date()
+    return pd.Timestamp.now(tz=parametros["zona_horaria"]).date()
 
 
 Hoy = Annotated[date, Depends(fecha_de_hoy)]
 
 
 @router.get("/estado", response_model=list[EstadoCentro])
-def estado_centros(usuario: UsuarioActual, sesion: SesionDB, hoy: Hoy) -> list[dict[str, Any]]:
+def estado_centros(
+    usuario: UsuarioActual, sesion: SesionDB, hoy: Hoy, parametros: ParametrosVigentes
+) -> list[dict[str, Any]]:
     centros = centros_visibles(sesion, usuario)
-    return estado_de_centros(sesion, centros, hoy=hoy, parametros=parametros_vigentes(sesion))
+    return estado_de_centros(sesion, centros, hoy=hoy, parametros=parametros)
 
 
 @router.get("/{codigo_deis}/estado", response_model=EstadoCentro)
-def estado_centro(codigo_deis: int, usuario: UsuarioActual, sesion: SesionDB, hoy: Hoy) -> dict[str, Any]:
+def estado_centro(
+    codigo_deis: int, usuario: UsuarioActual, sesion: SesionDB, hoy: Hoy, parametros: ParametrosVigentes
+) -> dict[str, Any]:
     if usuario.rol is Rol.JEFATURA:
         centro = next((c for c in usuario.centros if c.codigo_deis == codigo_deis), None)
         if centro is None:  # RF-7 E2: acceso negado y registrado
@@ -138,5 +140,5 @@ def estado_centro(codigo_deis: int, usuario: UsuarioActual, sesion: SesionDB, ho
         centro = sesion.scalar(select(CentroSalud).where(CentroSalud.codigo_deis == codigo_deis))
         if centro is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No existe un centro con ese código.")
-    [estado] = estado_de_centros(sesion, [centro], hoy=hoy, parametros=parametros_vigentes(sesion))
+    [estado] = estado_de_centros(sesion, [centro], hoy=hoy, parametros=parametros)
     return estado

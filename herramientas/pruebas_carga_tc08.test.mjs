@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   ejecutarCarga,
   percentil95,
+  programarProximaSolicitud,
   resumenEndpoint,
   validarCookies,
   validarDestinoLocal,
@@ -129,6 +130,12 @@ describe('TC-08 · arnés de carga', () => {
       fallidas: 1,
       solicitudesPorSegundo: 1,
     })
+  })
+
+  it('mantiene el intervalo de cada escenario cuando un usuario se atrasa', () => {
+    assert.equal(programarProximaSolicitud(10_000, 10_001, 'vista-red', 4), 36_001)
+    assert.equal(programarProximaSolicitud(10_000, 10_001, 'api', 3), 16_501)
+    assert.equal(programarProximaSolicitud(10_002, 10_001, 'vista-red', 4), 10_002)
   })
 
   it('exige 70 cookies de sesión distintas para una corrida completa', () => {
