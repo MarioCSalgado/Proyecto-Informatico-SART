@@ -59,6 +59,11 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
   Negativa, 14,74 %, 0,743 y 0,641; la semana anterior, 14,87 %, 0,683 y 0,681 (se mantiene el quasi-Poisson,
   #60). Invierno 2025 sin información futura: precisión 0,31 y sensibilidad 0,50 (#62). RF-4 recibe un
   pronóstico por comuna (4 series distintas en la grilla de Open-Meteo, #59); TC-12 no es evaluable todavía (#61).
+- 29/11, búsqueda de un modelo mejor (`docs/resultados/exploracion_modelos.md`, `mp25_alternativas.md`): en
+  demanda, el ensamble 0,6 × GLM + 0,4 × gradient boosting da WAPE 13,77 %, precisión 0,733 y sensibilidad 0,632
+  (supera al GLM y a la semana anterior; no está en el sistema todavía, #64). En MP2,5, el análisis de Open-Meteo
+  marcó 7 a 15 µg/m³ en los 7 días altos de 2024–2026 (Kingston: 51 a 63) y un modelo logístico propio cumple la
+  sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 - TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
   solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
 
@@ -72,6 +77,7 @@ Las tareas T1 a T12 están integradas. Queda:
 | Probar el boletín con la clave real de Anthropic (`ANTHROPIC_API_KEY` en `.env`); sin ella sale la plantilla (#63) | RF-8, TC-18 |
 | TC-08 sobre el boletín y Lighthouse móvil con 4G; TC-10 con 3 a 5 personas | TC-08, TC-10 |
 | Medir TC-12 en el invierno 2027 con las emisiones que guarde el planificador; acordar el mínimo de días sobre 50 (#61) | RF-4, TC-12 |
+| Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
 | Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
 | Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
 | Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
