@@ -1,6 +1,6 @@
 # Avance del código
 
-Estado al **27 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo; el 27/11, RF-4 en todas las comunas, la comparación con un modelo alternativo y TC-12 y TC-19 con datos reales (ver `docs/tareas_equipo.md`)
+Estado al **30 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo y los PR #1, #26, #27 y #30 a #33; el 27/11, RF-4 en todas las comunas, la comparación con un modelo alternativo y TC-12 y TC-19 con datos reales (ver `docs/tareas_equipo.md`)
 sobre la base del 14/11. Este documento
 resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para el asistente de código está en
 `PASOS.md`; las desviaciones de la especificación, en `docs/pendientes_informe.md`; los casos de prueba, en
@@ -53,7 +53,8 @@ transportador simulado; SMTP real está bloqueado. La recuperación se limita a 
 no se definió una política de antigüedad ni se modificó la regla de aumento de nivel. La prueba de este
 recorrido en PostgreSQL se completó en la tercera etapa y el envío SMTP local se comprobó con Mailpit
 (ver abajo); sigue pendiente la revisión visual personal de la usuaria.
-Esta etapa no acredita la sensibilidad real de TC-12 ni cierra TC-19.
+Esta etapa no acredita la sensibilidad real de TC-12 ni cierra TC-19 (TC-19 se cerró aparte con el invierno
+2025 real, #62; TC-12 sigue sin ser evaluable, #61 y #65).
 Verificación de esta etapa: 105 pruebas relacionadas aprobadas (11 nuevas), Ruff y `git diff --check`
 sin errores. Se excluyó expresamente la prueba SMTP opcional de Mailpit para no enviar correos.
 
