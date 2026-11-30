@@ -23,9 +23,13 @@ dependencies = [
     "numpy>=1.26",
     "scipy>=1.13",
     "statsmodels>=0.14",
+    "anthropic>=2.0",  # boletín con Claude Haiku 5.5 (RF-8, pendientes #63); sin clave sale la plantilla
 ]
 
 [project.optional-dependencies]
+analisis = [
+    "scikit-learn>=1.5",  # solo herramientas/ (comparación de modelos, CI-1); el sistema no lo usa
+]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=5.0",

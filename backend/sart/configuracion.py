@@ -32,6 +32,7 @@ class Configuracion(BaseSettings):
     smtp_password: str | None = None
     smtp_starttls: bool = True
     sart_url_publica: str | None = None
+    anthropic_api_key: str | None = None  # boletín con LLM (RF-8, pendientes #63); sin ella, plantilla
     # Cookie de sesión solo por HTTPS (RNF-S-3). Poner COOKIE_SEGURA=false solo en desarrollo local.
     cookie_segura: bool = True
     # Código MFA fijo para probar en local (pendientes #49). Solo vale con COOKIE_SEGURA=false: ver

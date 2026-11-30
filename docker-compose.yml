@@ -1,21 +1,30 @@
 # SART · todos los servicios (RNF-P-1, TC-13). Credenciales y correo en .env (copiar .env.example).
 #   docker compose up -d db            # solo la base, para desarrollar con uvicorn y npm run dev
 #   docker compose up -d --build       # todo: base, API, planificador y web → http://localhost:8080
-# Límite total: 2 vCPU y 4 GB (RNF-P-2). La suma de los «limits» de abajo (sin el perfil «pruebas») es
-# 2,0 vCPU y 3,9 GB; tests/test_tc13_despliegue.py lo comprueba.
+# Límite total: 2 vCPU y 4 GB (RNF-P-2). La suma de los «limits» de abajo es
+# 2,0 vCPU y 3,96 GB (con Mailpit); tests/test_tc13_despliegue.py lo comprueba.
+
+# Correo de la entrega (decisión del 29/11, pendientes #63): Mailpit dentro de Compose, sin correos reales; los
+# mensajes se leen en http://localhost:8025. Para un SMTP real, cambiar estas variables (y no el código).
+x-entorno: &entorno
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  SMTP_HOST: correo-prueba
+  SMTP_PORT: "1025"
+  SMTP_STARTTLS: "false"
+  SMTP_USER: ""
+  SMTP_PASSWORD: ""
+  SMTP_FROM: ${SMTP_FROM:-sart@sart.local}
+  SART_URL_PUBLICA: ${SART_URL_PUBLICA_COMPOSE:-http://localhost:8080}
 
 x-backend: &backend
-  build:
-    context: .
-    dockerfile: backend/Dockerfile
-  image: sart-backend
+  image: sart-backend               # la construye «api»; el planificador usa la misma imagen
   restart: unless-stopped
   env_file:
     - path: .env
       required: false
   environment:
-    # Dentro de la red de Compose la base es «db», no 127.0.0.1 (esto tiene prioridad sobre el .env)
-    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    # Dentro de la red de Compose la base es «db» y el correo «correo-prueba» (esto tiene prioridad sobre el .env)
+    <<: *entorno
   volumes:
     - ./datos:/app/datos            # copias crudas de las descargas (RF-1); no van a git
     - ./respaldos:/app/respaldos    # respaldos diarios (RNF-D-2); copiarlos fuera del servidor (#38)
@@ -48,6 +57,9 @@ services:
 
   api:
     <<: *backend
+    build:                          # solo aquí: si dos servicios construyen la misma imagen, Compose falla
+      context: .
+      dockerfile: backend/Dockerfile
     # migra la base y levanta FastAPI (RNF-S-2: única puerta de entrada a la base)
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud')"]
@@ -65,8 +77,9 @@ services:
     # respaldo 04:30, ingesta 05:00, pronóstico lunes 06:00, alerta ambiental 07:00, boletín lunes 07:30 y
     # seguimiento de RB-2 cada hora (horarios en config/parametros.yaml). Espera a que la API haya migrado.
     command: ["python", "-m", "sart.planificador"]
+    pull_policy: never      # usa la imagen que construye «api»
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      <<: *entorno
       TZ: America/Santiago
     depends_on:
       api:
@@ -74,7 +87,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.6"           # la corrida semanal (GLM) es lo más pesado
+          cpus: "0.55"          # la corrida semanal (GLM) es lo más pesado
           memory: 2g
 
   web:
@@ -95,11 +108,15 @@ services:
 
   correo-prueba:
     image: axllent/mailpit:latest
-    profiles: ["pruebas"]   # solo para probar: docker compose --profile pruebas up -d correo-prueba
-    restart: unless-stopped # dentro de Compose: SMTP_HOST=correo-prueba, SMTP_PORT=1025, SMTP_STARTTLS=false
+    restart: unless-stopped # correo de la entrega (#63): los backends le envían por SMTP_HOST=correo-prueba
+    deploy:
+      resources:
+        limits:
+          cpus: "0.05"
+          memory: 64m
     ports:
       - "127.0.0.1:1025:1025"  # SMTP local, sin TLS; nunca usar en producción
-      - "127.0.0.1:8025:8025"  # bandeja web para inspeccionar correos de prueba
+      - "127.0.0.1:8025:8025"  # bandeja web: aquí se leen las alertas, reenvíos y boletines
 
 volumes:
   datos_postgres:
