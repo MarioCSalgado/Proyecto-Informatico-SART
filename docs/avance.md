@@ -1,5 +1,31 @@
 # Avance del código
 
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 2 (01/12/2026)
+
+La pestaña «Umbrales» de Administración ofrece «Restablecer cálculo automático» solo cuando el centro
+seleccionado tiene un umbral manual. Reutiliza el motivo obligatorio del formulario y llama al endpoint de
+la fase 1; no envía los valores del borrador manual. Actualiza los valores, origen y ventana desde la respuesta,
+limpia el motivo y bloquea nuevas acciones mientras espera. Si falla, conserva los valores y el motivo;
+el HTTP 409 muestra la explicación de falta de historia. El historial identifica la operación como
+«Restablecimiento automático» con autor, motivo y valores anteriores/nuevos al abrir su pestaña.
+
+Se conservan los estilos, la edición manual, los parámetros y las pestañas de T7. La ruta de Administración
+sigue restringida a administradores y la API vuelve a comprobar el rol. No se implementó el ciclo anual (#36).
+Pruebas de interfaz y navegación en `configuracionAdministracion.test.tsx` y `pantallas.test.tsx`.
+La usuaria completó satisfactoriamente la comprobación visual en una demostración aislada con PostgreSQL
+16.16 y datos sintéticos: edición manual, motivo obligatorio, restablecimiento, origen y valores actualizados,
+auditoría y rechazo por historia insuficiente. No se modificó la base habitual.
+
+Validación del 01/12: **81 pruebas frontend aprobadas** (8 nuevas, más ampliaciones del historial y permisos),
+ESLint, TypeScript y build sin errores. El build avisa del paquete principal mayor de 500 kB; no bloquea la
+compilación. Se restauró `node_modules` desde el lockfile porque faltaban dependencias del mapa, sin cambiar
+`package.json` ni `package-lock.json`. La fase 2 quedó validada mediante pruebas automatizadas y revisión manual.
+
+Comprobación manual en una base de pruebas: entrar como administradora, abrir Administración → Umbrales,
+elegir un centro con umbral manual, escribir el motivo y pulsar «Restablecer cálculo automático». Verificar
+los valores calculados y el registro en Historial. Sin historia suficiente, debe mostrarse el motivo del
+rechazo y mantenerse el manual; sin motivo, no debe enviarse la solicitud.
+
 ## RF-9 / RB-3 · Restablecer cálculo automático, fase 1 (01/12/2026)
 
 Backend disponible mediante `POST /administracion/umbrales/{codigo_deis}/restablecer-automatico`, solo para

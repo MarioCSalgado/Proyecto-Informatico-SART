@@ -194,9 +194,56 @@ describe('Administración', () => {
   })
 
   it.each(['Jefatura', 'Subdirector'] as const)('RNF-S-2 impide que %s abra la configuración', async (rol) => {
+    const mutacion = vi.spyOn(clienteApi, 'post').mockResolvedValue({})
     const peticiones = abrir('/administracion', rol)
     expect(await screen.findByText('Acceso restringido')).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Umbrales' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restablecer cálculo automático' })).not.toBeInTheDocument()
     expect(peticiones.mock.calls.some(([ruta]) => ruta.startsWith('administracion/'))).toBe(false)
+    expect(mutacion).not.toHaveBeenCalled()
+  })
+
+  it('RF-9 restablece desde Umbrales y muestra la auditoría al abrir Historial', async () => {
+    const usuario = userEvent.setup()
+    const centro = { codigo_deis: 100001, nombre: 'SAR de prueba' }
+    const manual = { umbral_atencion: 600, umbral_alerta: 700, origen: 'manual', anios_usados: null }
+    const calculado = { umbral_atencion: 650, umbral_alerta: 720, origen: 'calculado', anios_usados: '52 semanas' }
+    const configuracion: Record<string, unknown> = { 'administracion/umbrales': [{ centro, umbral: manual }] }
+    const post = vi.spyOn(clienteApi, 'post').mockImplementation(async (_ruta, datos) => {
+      const { motivo } = datos as { motivo: string }
+      configuracion['administracion/umbrales'] = [{ centro, umbral: calculado }]
+      configuracion['administracion/historial'] = [{
+        fecha: '2026-12-01T09:00:00Z', autor_id: 1, autor_rol: 'administrador', accion: 'recalculo_umbral',
+        entidad_id: '1', valor_anterior: manual,
+        valor_nuevo: { ...calculado, operacion: 'restablecer_calculo_automatico' }, motivo, centro,
+      }]
+      return { data: { centro, umbral: calculado } }
+    })
+    const peticiones = abrir('/administracion', 'Administrador', { configuracion })
+    await screen.findByRole('tab', { name: 'Umbrales' })
+    await usuario.click(screen.getByRole('tab', { name: 'Umbrales' }))
+    await screen.findByRole('option', { name: centro.nombre })
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    await usuario.type(screen.getByLabelText('Motivo del cambio'), 'Fin de la excepción local')
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer cálculo automático' }))
+    expect(await screen.findByText('Cálculo automático restablecido.')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledExactlyOnceWith('administracion/umbrales/100001/restablecer-automatico', {
+      motivo: 'Fin de la excepción local',
+    })
+
+    await usuario.click(screen.getByRole('tab', { name: 'Historial' }))
+    const historial = await screen.findByRole('table', { name: 'Historial de cambios de configuración' })
+    expect(historial).toHaveTextContent('Restablecimiento automático')
+    expect(historial).toHaveTextContent('Administrador (#1)')
+    expect(historial).toHaveTextContent('Alerta 700 (manual)')
+    expect(historial).toHaveTextContent('Alerta 720 (calculado)')
+    expect(historial).toHaveTextContent('Fin de la excepción local')
+    expect(peticiones).toHaveBeenCalledWith('administracion/historial', expect.objectContaining({ signal: expect.anything() }))
+
+    await usuario.click(screen.getByRole('tab', { name: 'Umbrales' }))
+    await screen.findByRole('option', { name: centro.nombre })
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    expect(screen.getByLabelText('Alerta desde')).toHaveValue(720)
+    expect(screen.queryByRole('button', { name: 'Restablecer cálculo automático' })).not.toBeInTheDocument()
   })
 })

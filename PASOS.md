@@ -13,8 +13,16 @@ PostgreSQL temporal de T7: 15 aprobadas con SQLite y, posteriormente, 4 aprobada
 incluidas persistencia y concurrencia. La instancia temporal en 127.0.0.1:55432 se detuvo al terminar;
 el fixture eliminó sus bases de prueba. Regresión backend previa: 523 aprobadas y 24 omitidas, cobertura
 de dominio/tareas 92 %; Ruff y `git diff --check` sin errores. No usar la base habitual ni SMTP externo.
-Falta revisar esta fase antes de implementar la interfaz, el control anual persistente o su activación tras
-una ingesta válida del DEIS.
+Fase 1 validada por la usuaria y guardada en `67b34a2`.
+
+Fase 2: acción «Restablecer cálculo automático» en Administración → Umbrales, solo para umbrales manuales,
+con el motivo obligatorio del formulario, bloqueo durante la solicitud y actualización desde la respuesta.
+El historial distingue el restablecimiento. Conserva las demás funciones y los permisos de T7.
+Validación: 81 pruebas frontend aprobadas, ESLint, TypeScript y build sin errores; advertencia no bloqueante
+por el paquete principal mayor de 500 kB. Ocho pruebas nuevas y ampliaciones de historial y permisos.
+La usuaria completó la revisión manual en la demostración aislada, incluido el rechazo por historia
+insuficiente, y validó la fase 2. El control anual persistente y su activación tras una ingesta válida del DEIS
+corresponden a las fases siguientes.
 
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:
