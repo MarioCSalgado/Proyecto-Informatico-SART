@@ -34,6 +34,23 @@ errores. Corregida y cubierta la lectura de parámetros anteriores a la espera d
 La usuaria validó la fase 3 y autorizó comenzar la fase 4. La condición acordada para la fase 4 es una ingesta
 válida del DEIS, no otra fuente.
 
+Fase 3 guardada en `e89763c`. Fase 4: activación durable junto con el éxito de DEIS y procesamiento posterior
+en otra sesión, tanto en la descarga diaria como en la carga local. No activar por archivos vacíos, inválidos,
+fuentes ambientales ni corridas sin confirmar. Recuperar al arrancar T11, sin nueva ingesta, verificando la
+corrida DEIS guardada como evidencia. Si coinciden años pendientes, un cálculo del ciclo activado más reciente
+cubre los anteriores de forma atómica y auditada; sin elegibles o ante un fallo no se cierra ninguno.
+T11 conserva sus tareas y ejecución secuencial, validando ingesta antes del pronóstico. Los fallos anuales
+se informan sin reetiquetar DEIS y sin cancelar las demás fuentes/tareas; el pronóstico puede usar el umbral
+anterior. Pruebas con fechas simuladas, archivos sintéticos y bases aisladas en `test_rf3_activacion_deis.py`.
+El tipo y etapa de los fallos quedan en el ciclo/auditoría; el pronóstico registra el uso del umbral anterior.
+Las migraciones 0001–0008 de los nueve PR abiertos son idénticas a main: 0009 no colisiona a la fecha consultada.
+Resultados iniciales: 26 casos nuevos aprobados (24 SQLite, 2 PostgreSQL 16.16); regresión completa con 604 aprobadas
+y 12 omitidas por recursos opcionales. Cobertura dominio/tareas 92 %, activación nueva 100 %; Ruff y diff sin
+errores. No se migraron la base habitual ni la demostración y no se enviaron correos externos.
+Revisión adicional: 166 pruebas relacionadas aprobadas y 1 omitida por falta de datos reales. El módulo de
+fase 4 suma 37 aprobadas (32 SQLite, 5 PostgreSQL 16.16), sin omisiones; Ruff y diff sin errores.
+No hacer commit de la fase 4 ni avanzar a la fase 5 sin revisión de la usuaria.
+
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:
 - haz commit en español citando los IDs (RF, RNF, RB, TC) de lo que hiciste;

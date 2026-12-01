@@ -1,11 +1,67 @@
 # Avance del código
 
+## RF-1 / RF-3 / RB-3 / T11 · Activación tras DEIS, fase 4 (01/12/2026)
+
+La descarga diaria y `sart.catalogo cargar --consultas ...` registran la activación del año desde marzo,
+en la misma confirmación que la corrida DEIS aceptada. Solo una corrida DEIS exitosa, terminada y con
+registros admitidos permite ejecutar el ciclo, en una sesión independiente después del commit. Un corte
+entre esa confirmación y el cálculo deja el año pendiente y la referencia a su corrida DEIS. El arranque
+del planificador verifica esa evidencia confirmada y recupera el pendiente sin esperar otra ingesta.
+También se reintenta tras una nueva ingesta válida. Se recuperan pendientes incluso en enero/febrero; no se
+crean ciclos históricos sin activación ni se anticipa el año actual antes del mes configurado.
+
+Si coinciden varios años pendientes, se evalúa una sola vez el ciclo activado más reciente, con los datos
+y parámetros vigentes. Solo al completarlo se registran los anteriores como cubiertos por ese año, con
+el mismo corte, cero versiones adicionales y auditoría explícita. El cierre es atómico: un fallo o la
+ausencia de centros elegibles deja los pendientes abiertos; no se simulan recálculos históricos separados.
+
+El cálculo ocurre antes de procesar SINCA y Open-Meteo. Sus fallos, incluida una configuración SINCA
+incorrecta, no bloquean el ciclo DEIS. Si falla el cálculo, se informa por separado, sin convertir DEIS
+en una fuente fallida ni impedir las demás descargas. El tipo y la etapa del error quedan en el ciclo y
+la auditoría, sin copiar mensajes arbitrarios; la corrida de pronóstico registra el uso del umbral anterior.
+Una falla en la confirmación de la corrida no puede
+activar el ciclo ni anunciar la fuente como cargada correctamente.
+
+T11 mantiene las mismas tareas, comandos y ejecución secuencial. Se valida que la ingesta no esté
+programada después del pronóstico (si coinciden, la ingesta va primero). El proceso de ingesta incluye el
+ciclo antes de terminar, por lo que el pronóstico posterior utiliza el umbral confirmado. Si el cálculo
+falla, T11 conserva su política de continuar: el pronóstico usa el último umbral vigente. No se añadió una
+tarea anual periódica ni recuperación general de horarios perdidos. Al iniciar se ejecuta únicamente la
+recuperación de ciclos anuales ya activados; si falla, la programación normal continúa. `--mostrar` sigue
+siendo de consulta. Una ingesta o recuperación lenta puede retrasar las tareas siguientes.
+
+Pruebas en `backend/tests/test_rf3_activacion_deis.py`: fechas simuladas, carga real de archivos sintéticos,
+transportes sin red, interrupciones antes/después del commit, cambio de año, pronóstico con umbral nuevo o
+anterior, fallos ambientales y concurrencia sobre PostgreSQL temporal. Se conserva la fase 3 validada;
+la fase 4 está en revisión y no constituye validación con fuentes externas reales o cron de producción.
+
+Verificación inicial del 01/12, previa a la revisión adicional: **604 pruebas backend aprobadas y 12
+omitidas**, sin fallos. Los **26 casos nuevos
+aprobaron: 24 con SQLite y 2 con PostgreSQL 16.16**, incluidos ingestas concurrentes y rechazo de corridas
+sin confirmar. Cobertura de dominio/tareas **92 %** (mínimo exigido: 70 %), activación nueva **100 %**;
+Ruff y `git diff --check` sin errores. Las omisiones requieren datos reales, Mailpit o el entorno Docker de
+restauración; no corresponden a esta integración.
+
+Revisión adicional de los cuatro escenarios: se reprodujo el cálculo doble de dos años pendientes y se
+añadieron pruebas de recuperación sin ingesta, validación de su evidencia, cierre conjunto reversible y
+diagnóstico del pronóstico. Tras `git fetch origin`, los nueve PR abiertos (#1, #26, #27, #30–#35) conservan
+las migraciones 0001–0008 idénticas a `origin/main`, sin cambios de modelos: no hay colisión de revisión
+con 0009 a sus commits consultados. Esto verifica el esquema, no una integración general de sus ramas.
+
+Resultado de esta revisión: **166 pruebas relacionadas aprobadas y 1 omitida** por falta del dataset real
+opcional, sin fallos. Incluye control anual, descarga, T11, pronóstico, T7, T8 y migraciones. El módulo de
+fase 4 reúne ahora **37 casos aprobados: 32 SQLite y 5 PostgreSQL 16.16**. Se verificaron bloqueos con dos
+ingestas concurrentes y un año anterior pendiente, reversión del cierre conjunto y reintento sin ingesta.
+Ruff, `git diff --check` y la única cabeza Alembic 0009: correctos. No se modificaron la base habitual,
+la demostración ni los PR consultados. La fase 4 sigue sin commit y pendiente de revisión de la usuaria.
+
 ## RF-3 / RF-9 / RB-3 · Control persistente del ciclo anual, fase 3 (01/12/2026)
 
 Servicio interno `procesar_ciclo_anual(sesion, anio, fecha=...)` y migración aditiva 0009 para
 `ciclo_anual_umbrales`: un registro por año, pendiente/completado, intentos, último error, corte o evidencia
 previa y resumen de omisiones. El año explícito permite recuperar un pendiente después de diciembre.
-Antes del mes configurado no inicia ese ciclo; todavía no hay llamadas desde ingesta, API ni planificador.
+Antes del mes configurado no inicia ese ciclo. En esta fase el servicio quedó independiente;
+su conexión con la ingesta y el planificador corresponde a la fase 4 descrita arriba.
 
 El bloqueo del año serializa intentos concurrentes. Las consultas permanecen estables durante RB-4/RB-3;
 los parámetros se leen después de obtener los bloqueos. Umbrales, marcas y cierre se confirman juntos.

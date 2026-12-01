@@ -1,6 +1,6 @@
-"""RF-3/RF-9/RB-3, fase 3: control transaccional del año, todavía sin activar tareas.
+"""RF-3/RF-9/RB-3: control transaccional del año.
 
-Quien lo invoque en la fase 4 deberá haber confirmado una ingesta válida del DEIS. El año es explícito:
+Quien lo invoque deberá haber confirmado una ingesta válida del DEIS. El año es explícito:
 permite recuperar un ciclo pendiente aun después de diciembre, sin anticipar el del año siguiente.
 """
 
@@ -85,11 +85,17 @@ def _evidencia_previa(
     return None
 
 
-def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: date) -> None:
+def _activacion(ciclo: CicloAnualUmbrales) -> dict:
+    return {k: v for k, v in ciclo.resumen.items() if k in {"activacion_deis_id", "activado_el"}}
+
+
+def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: date, paso: dict) -> None:
+    paso["etapa"] = "bloqueo_consultas"
     if sesion.get_bind().dialect.name == "postgresql":
         # RB-4 y RB-3 leen las consultas en más de una consulta SQL. Mantener el mismo conjunto de datos.
         sesion.execute(text("LOCK TABLE consulta_semanal IN SHARE MODE"))
     # Un administrador pudo ajustar valores mientras este intento esperaba los bloqueos.
+    paso["etapa"] = "parametros_y_calculo"
     parametros = parametros_vigentes(sesion)
     try:
         calculados, corte, _ = _calcular_desde_la_base(sesion, parametros)
@@ -118,6 +124,7 @@ def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: d
         )
     guardados = 0
     if evidencia is None:
+        paso["etapa"] = "persistencia_umbrales"
         resultado = guardar_umbrales_calculados(
             sesion,
             {c: (u.atencion, u.alerta) for c, u in calculados.items()},
@@ -139,6 +146,7 @@ def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: d
     ciclo.evidencia_corrida_id = evidencia
     ciclo.ultimo_error = None
     ciclo.resumen = {
+        **_activacion(ciclo),
         "elegibles": len(calculados),
         "guardados": guardados,
         "manuales_respetados": sorted(manuales),
@@ -151,6 +159,7 @@ def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: d
     else:
         ciclo.estado = EstadoCicloUmbral.PENDIENTE
         ciclo.completado_en = None
+    paso["etapa"] = "auditoria_y_cierre"
     registrar_auditoria(
         sesion,
         autor=None,
@@ -162,28 +171,75 @@ def _procesar(sesion: Session, ciclo: CicloAnualUmbrales, inicio: date, fecha: d
     )
 
 
-def procesar_ciclo_anual(sesion: Session, anio: int, *, fecha: date) -> CicloAnualUmbrales | None:
+def _cubrir_pendientes(
+    sesion: Session, destino: CicloAnualUmbrales, ciclos: list[CicloAnualUmbrales]
+) -> None:
+    """El mismo cálculo reciente cubre los años atrasados; no simular cálculos históricos separados."""
+    if destino.estado is not EstadoCicloUmbral.COMPLETADO:
+        return
+    for anterior in ciclos:
+        if anterior.anio == destino.anio or anterior.estado is EstadoCicloUmbral.COMPLETADO:
+            continue
+        previo = {"estado": anterior.estado.value, "ultimo_error": anterior.ultimo_error}
+        anterior.intentos += 1
+        anterior.ultimo_intento_en = datetime.now(UTC)
+        anterior.estado = EstadoCicloUmbral.COMPLETADO
+        anterior.completado_en = destino.completado_en
+        anterior.fecha_corte = destino.fecha_corte
+        anterior.evidencia_corrida_id = destino.evidencia_corrida_id
+        anterior.ultimo_error = None
+        anterior.resumen = {
+            **_activacion(anterior),
+            "cubierto_por_anio": destino.anio,
+            "guardados": 0,
+            "elegibles": destino.resumen["elegibles"],
+            "manuales_respetados": destino.resumen["manuales_respetados"],
+            "sin_historia": destino.resumen["sin_historia"],
+        }
+        registrar_auditoria(
+            sesion,
+            autor=None,
+            accion="ciclo_umbrales_cubierto",
+            entidad="ciclo_anual_umbrales",
+            entidad_id=anterior.anio,
+            anterior=previo,
+            nuevo=anterior.resumen,
+            motivo="RB-3: pendiente cubierto por el ciclo más reciente, sin recalcular dos veces",
+        )
+
+
+def procesar_ciclo_anual(
+    sesion: Session, anio: int, *, fecha: date, anios_cubiertos: tuple[int, ...] = ()
+) -> CicloAnualUmbrales | None:
     """Servicio interno con sesión propia: año explícito, transacción atómica y reintento sin caducidad.
 
-    No es invocado aún por ingesta/planificador/API. El bloqueo anual precede RB-4 y los centros; un proceso
-    interrumpido pierde sus cambios sin dejar un cierre falso ni un estado «en curso» que haya que caducar.
+    La ingesta lo invoca a través de umbrales_tras_ingesta. El bloqueo anual precede RB-4 y los centros;
+    una interrupción no deja un cierre falso ni un estado «en curso» que haya que caducar.
     """
     if isinstance(anio, bool) or not isinstance(anio, int) or not 1 <= anio <= 9999:
         raise ValueError("El año del ciclo no es válido.")
+    if any(isinstance(a, bool) or not isinstance(a, int) or not 1 <= a < anio for a in anios_cubiertos):
+        raise ValueError("Solo pueden cubrirse ciclos anteriores al año procesado.")
     try:
         parametros = parametros_vigentes(sesion)
         inicio = date(anio, int(parametros["umbrales"]["mes_recalculo"]), 1)
         if fecha < inicio:
             return None
-        ciclo = bloquear_ciclo(sesion, anio)
+        # Orden único entre años: evita interbloqueos al recuperar varios pendientes concurrentemente.
+        ciclos = [bloquear_ciclo(sesion, a) for a in sorted({anio, *anios_cubiertos})]
+        ciclo = ciclos[-1]
         if ciclo.estado is EstadoCicloUmbral.COMPLETADO:
+            _cubrir_pendientes(sesion, ciclo, ciclos)
             sesion.commit()
             return ciclo
         ciclo.intentos += 1
         ciclo.ultimo_intento_en = datetime.now(UTC)
+        paso = {"etapa": "preparacion"}
         try:
             with sesion.begin_nested():
-                _procesar(sesion, ciclo, inicio, fecha)
+                _procesar(sesion, ciclo, inicio, fecha, paso)
+                paso["etapa"] = "cierre_ciclos_pendientes"
+                _cubrir_pendientes(sesion, ciclo, ciclos)
         except Exception as error:
             # El SAVEPOINT revierte marcas, umbrales y sus auditorías, manteniendo el bloqueo del año.
             ciclo.estado = EstadoCicloUmbral.PENDIENTE
@@ -191,7 +247,13 @@ def procesar_ciclo_anual(sesion: Session, anio: int, *, fecha: date) -> CicloAnu
             ciclo.fecha_corte = None
             ciclo.evidencia_corrida_id = None
             ciclo.ultimo_error = type(error).__name__[:200]
-            ciclo.resumen = {"guardados": 0, "error": ciclo.ultimo_error}
+            causa = {"tipo": ciclo.ultimo_error, "etapa": paso["etapa"]}
+            ciclo.resumen = {
+                **_activacion(ciclo),
+                "guardados": 0,
+                "error": ciclo.ultimo_error,
+                "causa": causa,
+            }
             registrar_auditoria(
                 sesion,
                 autor=None,
@@ -202,6 +264,12 @@ def procesar_ciclo_anual(sesion: Session, anio: int, *, fecha: date) -> CicloAnu
                 motivo="RF-3/RB-3: intento revertido; pendiente de reintento",
             )
             sesion.commit()
+            LOG.error(
+                "RB-3: ciclo %s falló en %s (%s); se conserva el umbral anterior.",
+                anio,
+                causa["etapa"],
+                causa["tipo"],
+            )
             raise
         sesion.commit()
         return ciclo

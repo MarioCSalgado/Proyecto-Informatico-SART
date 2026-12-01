@@ -34,6 +34,7 @@ from sart.tareas.carga import (
 )
 from sart.tareas.corridas import fallas_seguidas, hay_que_avisar, registrar_corrida
 from sart.tareas.semanas_y_umbrales import recalcular_umbrales
+from sart.tareas.umbrales_tras_ingesta import activar_tras_deis, registrar_activacion_deis
 
 PRUEBA = RAIZ_REPOSITORIO / "datos" / "prueba" / "crudos"
 ARCHIVOS_DE_PRUEBA = {
@@ -165,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     except SinBaseDeDatos as error:
         print(f"No se completó la carga: {error}", file=sys.stderr)
         return 1
+    codigo_anual = 0
     try:
         with Session(motor) as sesion:
             for clave, tarea, fuente, cargar in _pasos(archivos):
@@ -176,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     with registrar_corrida(sesion, tarea, fuente) as corrida:
                         corrida.filas, texto = cargar(sesion, ruta)
+                        if fuente == "DEIS" and corrida.filas > 0:
+                            registrar_activacion_deis(sesion, corrida_id=corrida.id)
                     print(texto)
                 except (ValueError, OSError, KeyError, ErrorParametros) as error:
                     print(f"No se completó la carga de {clave}: {error}", file=sys.stderr)
@@ -186,9 +190,17 @@ def main(argv: list[str] | None = None) -> int:
                             file=sys.stderr,
                         )
                     return 1
+                if fuente == "DEIS":
+                    try:
+                        for ciclo in activar_tras_deis(sesion, corrida.id):
+                            print(f"Umbrales anuales {ciclo['anio']}: {ciclo['estado']}.")
+                    except Exception as error:
+                        print(f"No se completó el recálculo anual ({type(error).__name__}); "
+                              "se reintentará tras una ingesta válida del DEIS.", file=sys.stderr)
+                        codigo_anual = 1
     finally:
         motor.dispose()
-    return 0
+    return codigo_anual
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from sart.db.auditoria import registrar_auditoria
-from sart.db.modelos import Alerta, CentroSalud, DotacionSugerida, Pronostico, SemanaCarga
+from sart.db.modelos import Alerta, CentroSalud, CicloAnualUmbrales, DotacionSugerida, Pronostico, SemanaCarga
 from sart.db.supuestos import parametros_vigentes
 from sart.db.umbrales import umbral_vigente
 from sart.dominio.alerta_demanda import (
@@ -44,7 +44,7 @@ from sart.dominio.pronostico_semanal import (
     version_modelo,
 )
 from sart.dominio.semanas import inicio_semana, semana_epidemiologica
-from sart.dominio.valores import NIVELES_DEMANDA, TipoAlerta
+from sart.dominio.valores import NIVELES_DEMANDA, EstadoCicloUmbral, TipoAlerta
 from sart.tareas.corridas import registrar_corrida
 from sart.tareas.panel import panel_desde_la_base
 from sart.tareas.semanas_y_umbrales import marcar_semanas
@@ -70,6 +70,7 @@ class ResumenSemanal:
     sin_datos_recientes: list[str] = field(default_factory=list)
     sin_umbral: list[str] = field(default_factory=list)  # RF-3 E1
     sin_dotacion: dict[str, str] = field(default_factory=dict)  # centro → motivo
+    avisos_umbrales: list[str] = field(default_factory=list)
 
     def texto(self) -> str:
         anio_corte, semana_corte = semana_epidemiologica(self.fecha_corte)
@@ -98,7 +99,7 @@ class ResumenSemanal:
             )
         for centro, motivo in self.sin_dotacion.items():
             lineas.append(f"Sin dotación sugerida para {centro}: {motivo}")
-        return "\n".join(lineas)
+        return "\n".join(lineas + self.avisos_umbrales)
 
 
 def _semanas_incompletas(sesion: Session) -> set[date]:
@@ -174,6 +175,16 @@ def _correr(sesion: Session, fecha: date | None, parametros: dict[str, Any] | No
         semana=semana,
         desactualizado=esta_desactualizado(objetivo, fecha),
     )
+    for ciclo in sesion.scalars(select(CicloAnualUmbrales).where(
+        CicloAnualUmbrales.estado == EstadoCicloUmbral.PENDIENTE,
+        CicloAnualUmbrales.anio <= fecha.year,
+        CicloAnualUmbrales.ultimo_error.is_not(None),
+    )):
+        etapa = ciclo.resumen.get("causa", {}).get("etapa", "procesamiento")
+        resumen.avisos_umbrales.append(
+            f"Recálculo anual {ciclo.anio} pendiente: {ciclo.ultimo_error} en {etapa}; "
+            "se utiliza el umbral anterior vigente."
+        )
 
     panel = panel_desde_la_base(sesion, parametros, hasta=fecha_corte, semanas_a_pronosticar=[objetivo])
     nivel_intervalo = float(modelo["nivel_intervalo"])
