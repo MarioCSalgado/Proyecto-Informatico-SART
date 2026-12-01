@@ -89,11 +89,16 @@ datos (fuentes y modelo), docs.
   pestaña «Usuarios» (`web/src/pantallas/UsuariosAdministracion.tsx`). Decisiones en pendientes #51.
 
 ### T7 · Umbrales y parámetros desde la web (RF-9, RB-3, TC-17)
-- **Qué hacer:** conectar las pestañas «Umbrales» e «Historial»: `fijar_umbral_manual` y `ajustar_parametro` ya
-  existen y auditan; falta la API y la pantalla, con el motivo obligatorio. Solo las claves de
-  `administracion.parametros_editables`.
-- **Depende de:** T6. **Terminado cuando:** cambiar k desde la web cambia el nivel en la corrida siguiente (TC-17)
-  y el cambio aparece en el historial.
+
+Ampliación #32/#36 en `feat/recalculo-anual-umbrales`: fases 1–5 validadas, incluida la revisión visual anual.
+[Implementación, evidencia y demostración aislada](validacion_umbrales_anuales.md). Falta trasladar
+las decisiones al informe.
+
+- **Alcance original integrado (PR #21):** API y pantalla de umbrales, parámetros e historial, reutilizando
+  `fijar_umbral_manual` y `ajustar_parametro`, con motivo obligatorio. Solo las claves de
+  `administracion.parametros_editables` son editables desde la web.
+- **Dependencia original:** T6. **Validación:** cambiar k desde la web cambia el nivel en la corrida siguiente
+  (TC-17) y el cambio aparece en el historial. La ampliación de restablecimiento está descrita arriba.
 
 ### T8 · Historial de alertas (RF-10, TC-19)
 - **Qué hacer:** API y pantalla con las alertas pasadas de los centros del usuario, con nivel, semana, pronóstico,

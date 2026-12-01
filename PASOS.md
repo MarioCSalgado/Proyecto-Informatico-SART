@@ -49,7 +49,13 @@ y 12 omitidas por recursos opcionales. Cobertura dominio/tareas 92 %, activació
 errores. No se migraron la base habitual ni la demostración y no se enviaron correos externos.
 Revisión adicional: 166 pruebas relacionadas aprobadas y 1 omitida por falta de datos reales. El módulo de
 fase 4 suma 37 aprobadas (32 SQLite, 5 PostgreSQL 16.16), sin omisiones; Ruff y diff sin errores.
-No hacer commit de la fase 4 ni avanzar a la fase 5 sin revisión de la usuaria.
+Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria: regresión general
+backend/PostgreSQL y frontend, migración y documentación de #32/#36. Resultado: 615 backend aprobadas,
+12 omitidas por recursos opcionales; 81 frontend aprobadas. Cobertura global 93 %, dominio/tareas 92 %;
+Ruff, lint, TypeScript, build, cuatro pruebas de migraciones y diff correctos. No quedaron bases de prueba;
+55432 sigue activo para la demo anual nueva y su ensayo. Ver `docs/validacion_umbrales_anuales.md`.
+Validación visual anual satisfactoria confirmada por la usuaria el 01/12/2026. Autorizó guardar fase 5,
+publicar exclusivamente esta rama y abrir PR hacia main, sin merge. Pendiente trasladar acuerdos al informe.
 
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:

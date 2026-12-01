@@ -1,5 +1,29 @@
 # Avance del código
 
+## RF-3 / RF-9 / RB-3 / RF-10 · Validación general #32/#36, fase 5 (01/12/2026)
+
+Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria tras la comprobación visual satisfactoria del 01/12/2026.
+[Evidencia, límites y pasos de demostración](validacion_umbrales_anuales.md).
+
+Frontend completo: **81 pruebas aprobadas en 12 archivos**, ESLint, TypeScript y build correctos.
+Advertencia no bloqueante del paquete principal mayor de 500 kB. Backend general: **615 aprobadas y
+12 omitidas**, sin fallos, con PostgreSQL 16.16 aislado. Cobertura global **93 %** y dominio/tareas **92 %**
+(mínimo 70 %). Las omisiones requieren datos reales (8), Mailpit (1) o el contenedor de restauración (3).
+Los 98 casos de las fases 1, 3 y 4 y las cuatro pruebas de migraciones aprobaron sin omisiones, incluidas
+concurrencia, transacciones, upgrade/downgrade y correspondencia del esquema con los modelos. Ruff y
+`git diff --check` correctos. Advertencia existente de Starlette sobre su cliente de pruebas.
+
+Nueva demo personal en `sart_demo_anual_7b77ffdf`, PostgreSQL 16.16, web `http://127.0.0.3:5175`, proxy
+a backend `8002`. Inicio de sesión y rutas de T7/T8 verificados por HTTP. Ensayo independiente completo
+aprobado en otra base nueva: corte, recuperación, no duplicación, manual antiguo y versiones de T8.
+La simulación final también se ejecutó sobre la demo personal y su revisión visual fue satisfactoria. Los archivos,
+credenciales y datos sintéticos se encuentran fuera del repositorio. No se cambiaron `.env`, el reloj
+del equipo, Docker ni los servicios anteriores. El predictor de la demo es controlado; no valida el GLM.
+No quedaron bases `sart_prueba_*`. El clúster aislado 55432 permanece activo para las dos bases nuevas
+de demo/ensayo. No hay cambios de producción en fase 5. El ciclo 2026 quedó completado con un intento;
+100001 pasó de 40/50 a 137,25/146,10 y ambos manuales conservaron 70/90. T8 conserva cuatro alertas.
+TC-19 continúa parcial y falta trasladar las decisiones al informe y la especificación generada.
+
 ## RF-1 / RF-3 / RB-3 / T11 · Activación tras DEIS, fase 4 (01/12/2026)
 
 La descarga diaria y `sart.catalogo cargar --consultas ...` registran la activación del año desde marzo,
@@ -33,7 +57,7 @@ siendo de consulta. Una ingesta o recuperación lenta puede retrasar las tareas 
 Pruebas en `backend/tests/test_rf3_activacion_deis.py`: fechas simuladas, carga real de archivos sintéticos,
 transportes sin red, interrupciones antes/después del commit, cambio de año, pronóstico con umbral nuevo o
 anterior, fallos ambientales y concurrencia sobre PostgreSQL temporal. Se conserva la fase 3 validada;
-la fase 4 está en revisión y no constituye validación con fuentes externas reales o cron de producción.
+la fase 4 fue validada por la usuaria; esto no constituye validación con fuentes externas reales o cron de producción.
 
 Verificación inicial del 01/12, previa a la revisión adicional: **604 pruebas backend aprobadas y 12
 omitidas**, sin fallos. Los **26 casos nuevos
@@ -53,7 +77,7 @@ opcional, sin fallos. Incluye control anual, descarga, T11, pronóstico, T7, T8 
 fase 4 reúne ahora **37 casos aprobados: 32 SQLite y 5 PostgreSQL 16.16**. Se verificaron bloqueos con dos
 ingestas concurrentes y un año anterior pendiente, reversión del cierre conjunto y reintento sin ingesta.
 Ruff, `git diff --check` y la única cabeza Alembic 0009: correctos. No se modificaron la base habitual,
-la demostración ni los PR consultados. La fase 4 sigue sin commit y pendiente de revisión de la usuaria.
+la demostración ni los PR consultados. La fase 4 fue validada y guardada posteriormente en `cc0e895`.
 
 ## RF-3 / RF-9 / RB-3 · Control persistente del ciclo anual, fase 3 (01/12/2026)
 
