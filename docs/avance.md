@@ -1,5 +1,41 @@
 # Avance del código
 
+## RF-3 / RF-9 / RB-3 · Control persistente del ciclo anual, fase 3 (01/12/2026)
+
+Servicio interno `procesar_ciclo_anual(sesion, anio, fecha=...)` y migración aditiva 0009 para
+`ciclo_anual_umbrales`: un registro por año, pendiente/completado, intentos, último error, corte o evidencia
+previa y resumen de omisiones. El año explícito permite recuperar un pendiente después de diciembre.
+Antes del mes configurado no inicia ese ciclo; todavía no hay llamadas desde ingesta, API ni planificador.
+
+El bloqueo del año serializa intentos concurrentes. Las consultas permanecen estables durante RB-4/RB-3;
+los parámetros se leen después de obtener los bloqueos. Umbrales, marcas y cierre se confirman juntos.
+Un fallo de procesamiento revierte cambios y guarda el intento pendiente. Una desconexión antes del commit
+revierte todo el intento, incluido su contador: no deja un cierre falso y permite reintentar. No hay un estado
+«en curso» persistente que requiera caducidad.
+Se respetan todos los manuales y se conservan umbrales anteriores de centros sin historia suficiente, con
+advertencias y omisiones registradas. Sin centros elegibles por historia no cierra el ciclo; con elegibles,
+solo cierra tras procesarlos todos, incluidas las omisiones justificadas por origen manual.
+
+En el primer intento, acreditar un recálculo anterior exige una corrida exitosa del año desde marzo,
+su cantidad de centros, auditorías de sistema y versiones calculadas concordantes dentro de la corrida.
+La ausencia de evidencia completa obliga a recalcular. El legado no guardaba el corte exacto: al acreditarlo
+se conserva el identificador de evidencia y no se inventa una fecha de corte. Los nuevos recálculos
+extraordinarios quedan identificados en auditoría y no acreditan ni cierran el ciclo anual. Tampoco lo hace
+«Restablecer cálculo automático» de T7. Las versiones originales usadas por T8 permanecen intactas.
+
+Pruebas en `backend/tests/test_rf3_ciclo_anual_umbrales.py` con SQLite en memoria y bases PostgreSQL 16
+temporales, incluidos bloqueos, ajuste de parámetros durante la espera, fallo parcial, pérdida real de la
+conexión y migración con datos previos. La fase 3 fue validada por la usuaria; la activación tras una ingesta válida del
+DEIS corresponde exclusivamente a la fase 4. No se migraron la base habitual ni la demostración manual.
+
+Verificación del 01/12: **578 pruebas backend aprobadas y 12 omitidas**, cobertura de dominio/tareas del
+**92 %** y del servicio nuevo del **98 %**. Los **42 casos nuevos aprobaron: 17 con SQLite y 25 con PostgreSQL
+16.16**, sin omisiones. Incluyen regresión del caso de parámetros leídos antes de esperar el bloqueo,
+corregido leyendo los valores después de obtener los bloqueos. Las omisiones de la suite completa requieren
+datos reales, SMTP con Mailpit o el contenedor de restauración; ninguna se debe a PostgreSQL no disponible.
+Ruff y `git diff --check` sin errores. No se repitieron las verificaciones de frontend: su código no cambió
+desde la fase 2 validada.
+
 ## RF-9 / RB-3 · Restablecer cálculo automático, fase 2 (01/12/2026)
 
 La pestaña «Umbrales» de Administración ofrece «Restablecer cálculo automático» solo cuando el centro

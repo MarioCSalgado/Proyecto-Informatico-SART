@@ -41,6 +41,7 @@ from sart.dominio.valores import (
     NIVELES_PRONOSTICO,
     UNIDAD_POR_TIPO,
     CalidadDato,
+    EstadoCicloUmbral,
     EstadoCorrida,
     EstadoNotificacion,
     FuenteEstacion,
@@ -492,6 +493,36 @@ class UmbralCentro(Base):
     autor_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     vigente: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CicloAnualUmbrales(Base):
+    """RF-3/RB-3: cierre durable por año, independiente de cambios manuales y extraordinarios."""
+
+    __tablename__ = "ciclo_anual_umbrales"
+    __table_args__ = (
+        CheckConstraint("anio BETWEEN 1 AND 9999", name="anio_valido"),
+        CheckConstraint("intentos >= 0", name="intentos_no_negativos"),
+        CheckConstraint(
+            "(estado = 'completado') = (completado_en IS NOT NULL)", name="cierre_consistente"
+        ),
+        CheckConstraint(
+            "estado <> 'completado' OR ((fecha_corte IS NOT NULL OR evidencia_corrida_id IS NOT NULL) "
+            "AND intentos > 0)", name="cierre_con_intento"
+        ),
+    )
+
+    anio: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    estado: Mapped[EstadoCicloUmbral] = mapped_column(
+        _enum(EstadoCicloUmbral, "estado_ciclo_umbral", 12),
+        default=EstadoCicloUmbral.PENDIENTE, server_default="pendiente",
+    )
+    intentos: Mapped[int] = mapped_column(default=0, server_default="0")
+    ultimo_intento_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fecha_corte: Mapped[date | None] = mapped_column(Date)
+    evidencia_corrida_id: Mapped[int | None]  # ID histórico, sin FK: el log puede depurarse.
+    ultimo_error: Mapped[str | None] = mapped_column(String(200))
+    resumen: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
 
 
 class ParametroAjustado(Base):

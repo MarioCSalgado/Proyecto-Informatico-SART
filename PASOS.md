@@ -21,8 +21,18 @@ El historial distingue el restablecimiento. Conserva las demás funciones y los 
 Validación: 81 pruebas frontend aprobadas, ESLint, TypeScript y build sin errores; advertencia no bloqueante
 por el paquete principal mayor de 500 kB. Ocho pruebas nuevas y ampliaciones de historial y permisos.
 La usuaria completó la revisión manual en la demostración aislada, incluido el rechazo por historia
-insuficiente, y validó la fase 2. El control anual persistente y su activación tras una ingesta válida del DEIS
-corresponden a las fases siguientes.
+insuficiente, y validó la fase 2, guardada en `6d1219f`.
+
+Fase 3: control anual persistente en `ciclo_anual_umbrales` (0009), con servicio interno de año explícito,
+bloqueo por año, reintentos, omisiones, comprobación conservadora del legado y confirmación atómica.
+Mantiene los manuales, el historial de T8 y la independencia del recálculo extraordinario. Las consultas se
+mantienen estables y los parámetros se leen después de esperar los bloqueos. Se prueba con SQLite y
+PostgreSQL 16 temporal, sin migrar la demostración ni la base habitual.
+Resultados: 42 pruebas nuevas aprobadas (17 SQLite, 25 PostgreSQL 16.16); regresión completa con 578 aprobadas
+y 12 omitidas por recursos opcionales. Cobertura dominio/tareas 92 %, servicio nuevo 98 %; Ruff y diff sin
+errores. Corregida y cubierta la lectura de parámetros anteriores a la espera de un bloqueo concurrente.
+La usuaria validó la fase 3 y autorizó comenzar la fase 4. La condición acordada para la fase 4 es una ingesta
+válida del DEIS, no otra fuente.
 
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:

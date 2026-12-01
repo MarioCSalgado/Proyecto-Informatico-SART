@@ -57,7 +57,8 @@ def _retirar_vigente(sesion: Session, centro_id: int) -> None:
 
 
 def guardar_umbrales_calculados(
-    sesion: Session, umbrales: dict[int, tuple[float, float]], *, anios_usados: str | dict[int, str]
+    sesion: Session, umbrales: dict[int, tuple[float, float]], *, anios_usados: str | dict[int, str],
+    confirmar: bool = True, anio_ciclo: int | None = None,
 ) -> dict[str, int]:
     """Guarda los umbrales calculados por RB-3 ({centro_id: (atención, alerta)}). No pisa los manuales."""
     resumen = {"guardados": 0, "manuales_respetados": 0}
@@ -68,6 +69,7 @@ def guardar_umbrales_calculados(
         if anterior is not None and anterior.origen is OrigenUmbral.MANUAL:
             resumen["manuales_respetados"] += 1
             continue
+        _validar_valores(atencion, alerta)
         _retirar_vigente(sesion, centro_id)
         descripcion = anios_usados[centro_id] if isinstance(anios_usados, dict) else anios_usados
         nuevo = UmbralCentro(
@@ -85,11 +87,18 @@ def guardar_umbrales_calculados(
             entidad="centro_salud",
             entidad_id=centro_id,
             anterior=_resumen(anterior),
-            nuevo=_resumen(nuevo),
+            nuevo={
+                **_resumen(nuevo),
+                "operacion": "recalculo_anual" if anio_ciclo is not None else "recalculo_extraordinario",
+                **({"anio_ciclo": anio_ciclo} if anio_ciclo is not None else {}),
+            },
             motivo=f"RB-3 con {descripcion}",
         )
         resumen["guardados"] += 1
-    sesion.commit()
+    if confirmar:
+        sesion.commit()
+    else:
+        sesion.flush()
     return resumen
 
 

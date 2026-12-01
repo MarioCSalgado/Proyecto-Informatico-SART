@@ -29,6 +29,10 @@ from sart.dominio.umbrales import UmbralCalculado, calcular_umbrales, semanas_de
 from sart.dominio.valores import OrigenUmbral
 
 
+class SinSemanasCompletas(ValueError):
+    """RB-4: no hay un corte válido; el ciclo anual debe quedar pendiente por falta de datos."""
+
+
 def totales_semanales(sesion: Session, causas: list[str]) -> dict[int, dict[date, float]]:
     """{centro: {inicio de semana: consultas respiratorias}} a partir de ``consulta_semanal``."""
     filas = sesion.execute(
@@ -115,7 +119,7 @@ def _calcular_desde_la_base(
     ultima_completa = marcar_semanas(sesion, parametros, confirmar=False)
     if hasta is None:
         if ultima_completa is None:
-            raise ValueError("No hay semanas completas: primero cargue las consultas.")
+            raise SinSemanasCompletas("No hay semanas completas: primero cargue las consultas.")
         hasta = ultima_completa
     series = totales_semanales(sesion, parametros["ingesta"]["causas_en_consultas"])
     if centro_id is not None:
