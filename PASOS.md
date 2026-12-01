@@ -1,5 +1,21 @@
 # Pasos de trabajo para Claude Code
 
+## RF-9 / RB-3 · Pendientes #32 y #36 (01/12/2026)
+
+Fase 1: backend de «Restablecer cálculo automático» implementado. El administrador usa
+`POST /administracion/umbrales/{codigo_deis}/restablecer-automatico` con motivo obligatorio; se crea una
+versión calculada sin perder el manual ni el historial de T8. Sin reemplazo válido, se revierte la operación.
+Auditoría compatible con el historial actual: `recalculo_umbral`, autor administrador y operación explícita.
+Se corrigió la descripción de ventana para los nuevos umbrales de cada centro.
+
+Pruebas: `backend/tests/test_rf9_restablecer_umbrales.py`, reutilizando SQLite en memoria y el fixture
+PostgreSQL temporal de T7: 15 aprobadas con SQLite y, posteriormente, 4 aprobadas con PostgreSQL 16.16,
+incluidas persistencia y concurrencia. La instancia temporal en 127.0.0.1:55432 se detuvo al terminar;
+el fixture eliminó sus bases de prueba. Regresión backend previa: 523 aprobadas y 24 omitidas, cobertura
+de dominio/tareas 92 %; Ruff y `git diff --check` sin errores. No usar la base habitual ni SMTP externo.
+Falta revisar esta fase antes de implementar la interfaz, el control anual persistente o su activación tras
+una ingesta válida del DEIS.
+
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:
 - haz commit en español citando los IDs (RF, RNF, RB, TC) de lo que hiciste;

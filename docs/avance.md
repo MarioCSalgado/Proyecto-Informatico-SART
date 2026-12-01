@@ -1,5 +1,37 @@
 # Avance del código
 
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 1 (01/12/2026)
+
+Backend disponible mediante `POST /administracion/umbrales/{codigo_deis}/restablecer-automatico`, solo para
+administradores, con `{"motivo": "justificación"}` y sin otros campos. Devuelve el mismo contrato de umbral
+por centro de T7 (200). Sin sesión: 401; rol no permitido: 403; centro inexistente: 404; sin umbral vigente
+o sin datos válidos suficientes: 409; cuerpo inválido: 422. Repetir cuando ya es calculado devuelve el vigente
+sin versiones ni auditorías adicionales.
+
+Reutiliza RB-3 y los parámetros vigentes, con mínimo de 52 semanas. Conserva el manual anterior y confirma
+marcas RB-4, reemplazo y auditoría en una transacción. La auditoría usa `recalculo_umbral`, compatible con T7,
+con autor administrador, motivo, valores anteriores/nuevos, ventana y operación
+`restablecer_calculo_automatico`. Los nuevos cálculos guardan la ventana propia de cada centro.
+T8 conserva los umbrales originales y la siguiente corrida puede utilizar el reemplazo.
+
+No se añadió interfaz, migración ni control del ciclo anual: pendientes de las fases siguientes (#32, #36).
+Las pruebas nuevas están en `backend/tests/test_rf9_restablecer_umbrales.py`, con SMTP bloqueado y bases
+aisladas. Los casos PostgreSQL reutilizan el fixture de T7, que verifica `sart_prueba_*` y `current_database()`
+antes de migrar. Cubren persistencia y concurrencia con otro restablecimiento, edición manual y recálculo
+extraordinario.
+
+Verificación del 01/12: regresión backend con **523 aprobadas y 24 omitidas**, cobertura de dominio/tareas
+del **92 %**. En esa ejecución no estaba disponible PostgreSQL; también se omitieron comprobaciones
+opcionales que requieren datos reales, Mailpit o el contenedor de respaldos. El archivo nuevo obtuvo
+**15 aprobadas con SQLite** y, en una ejecución posterior, **4 aprobadas con PostgreSQL 16.16**, sin omisiones
+entre esos cuatro casos. Se validaron persistencia, idempotencia y las tres situaciones de concurrencia.
+
+PostgreSQL se ejecutó con binarios portables en una carpeta temporal, solo en `127.0.0.1:55432`, con
+credenciales nuevas y `DATABASE_URL` exclusiva del proceso de pruebas. Se verificaron versión, directorio y
+conexión antes de migrar. El fixture eliminó las bases `sart_prueba_*` y la instancia temporal se detuvo al
+terminar. No se modificaron la base habitual, el PostgreSQL 18 existente en 5432, `.env` ni Docker Compose.
+Ruff y `git diff --check` sin errores.
+
 Estado al **17 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo (ver `docs/tareas_equipo.md`)
 sobre la base del 14/11. Este documento
 resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para el asistente de código está en

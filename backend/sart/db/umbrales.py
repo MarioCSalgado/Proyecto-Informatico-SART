@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from sart.db.auditoria import registrar_auditoria
 from sart.db.modelos import CentroSalud, UmbralCentro, Usuario
+from sart.dominio.umbrales import UmbralCalculado
 from sart.dominio.valores import OrigenUmbral
 
 
@@ -20,7 +21,9 @@ class ErrorUmbral(ValueError):
     """El umbral no se puede guardar. El mensaje se puede mostrar al administrador."""
 
 
-def umbral_vigente(sesion: Session, centro_id: int) -> UmbralCentro | None:
+def umbral_vigente(sesion: Session, centro_id: int, *, bloquear: bool = False) -> UmbralCentro | None:
+    if bloquear:
+        _bloquear_centro(sesion, centro_id)
     return sesion.scalar(
         select(UmbralCentro).where(UmbralCentro.centro_id == centro_id, UmbralCentro.vigente.is_(True))
     )
@@ -54,7 +57,7 @@ def _retirar_vigente(sesion: Session, centro_id: int) -> None:
 
 
 def guardar_umbrales_calculados(
-    sesion: Session, umbrales: dict[int, tuple[float, float]], *, anios_usados: str
+    sesion: Session, umbrales: dict[int, tuple[float, float]], *, anios_usados: str | dict[int, str]
 ) -> dict[str, int]:
     """Guarda los umbrales calculados por RB-3 ({centro_id: (atención, alerta)}). No pisa los manuales."""
     resumen = {"guardados": 0, "manuales_respetados": 0}
@@ -66,12 +69,13 @@ def guardar_umbrales_calculados(
             resumen["manuales_respetados"] += 1
             continue
         _retirar_vigente(sesion, centro_id)
+        descripcion = anios_usados[centro_id] if isinstance(anios_usados, dict) else anios_usados
         nuevo = UmbralCentro(
             centro_id=centro_id,
             umbral_atencion=atencion,
             umbral_alerta=alerta,
             origen=OrigenUmbral.CALCULADO,
-            anios_usados=anios_usados,
+            anios_usados=descripcion,
         )
         sesion.add(nuevo)
         registrar_auditoria(
@@ -82,11 +86,63 @@ def guardar_umbrales_calculados(
             entidad_id=centro_id,
             anterior=_resumen(anterior),
             nuevo=_resumen(nuevo),
-            motivo=f"RB-3 con {anios_usados}",
+            motivo=f"RB-3 con {descripcion}",
         )
         resumen["guardados"] += 1
     sesion.commit()
     return resumen
+
+
+def guardar_umbral_restablecido(
+    sesion: Session, centro_id: int, calculado: UmbralCalculado, *, autor: Usuario, motivo: str
+) -> UmbralCentro:
+    """RF-9: sustituye explícitamente un manual. El servicio confirma junto con las marcas RB-4."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErrorUmbral("El motivo del cambio es obligatorio.")
+    _validar_valores(calculado.atencion, calculado.alerta)
+    anterior = umbral_vigente(sesion, centro_id, bloquear=True)
+    if anterior is None:
+        raise ErrorUmbral("El centro no tiene un umbral vigente que restablecer.")
+    if anterior.origen is OrigenUmbral.CALCULADO:
+        return anterior
+    valores_anteriores = _resumen(anterior)
+    _retirar_vigente(sesion, centro_id)
+    nuevo = UmbralCentro(
+        centro_id=centro_id,
+        umbral_atencion=calculado.atencion,
+        umbral_alerta=calculado.alerta,
+        origen=OrigenUmbral.CALCULADO,
+        anios_usados=calculado.descripcion,
+        autor_id=autor.id,
+        motivo=motivo,
+    )
+    sesion.add(nuevo)
+    registrar_auditoria(
+        sesion,
+        autor=autor,
+        accion="recalculo_umbral",
+        entidad="centro_salud",
+        entidad_id=centro_id,
+        anterior=valores_anteriores,
+        nuevo={
+            **_resumen(nuevo),
+            "anios_usados": calculado.descripcion,
+            "operacion": "restablecer_calculo_automatico",
+        },
+        motivo=motivo,
+    )
+    sesion.flush()
+    return nuevo
+
+
+def _validar_valores(atencion: float, alerta: float) -> None:
+    if not math.isfinite(atencion) or not math.isfinite(alerta):
+        raise ErrorUmbral("Los umbrales deben ser números finitos.")
+    if atencion < 0 or alerta < 0:
+        raise ErrorUmbral("Un umbral no puede ser negativo.")
+    if atencion > alerta:
+        raise ErrorUmbral("El umbral de atención debe ser menor o igual que el de alerta.")
 
 
 def fijar_umbral_manual(
@@ -96,12 +152,7 @@ def fijar_umbral_manual(
     motivo = (motivo or "").strip()
     if not motivo:
         raise ErrorUmbral("El motivo del cambio es obligatorio.")
-    if not math.isfinite(atencion) or not math.isfinite(alerta):
-        raise ErrorUmbral("Los umbrales deben ser números finitos.")
-    if atencion < 0 or alerta < 0:
-        raise ErrorUmbral("Un umbral no puede ser negativo.")
-    if atencion > alerta:
-        raise ErrorUmbral("El umbral de atención debe ser menor o igual que el de alerta.")
+    _validar_valores(atencion, alerta)
 
     _bloquear_centro(sesion, centro_id)
     resumen_anterior = _resumen(umbral_vigente(sesion, centro_id))
