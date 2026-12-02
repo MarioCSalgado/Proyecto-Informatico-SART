@@ -9,7 +9,7 @@ Cada minuto revisa qué tareas tocan según ``horarios`` (``sart.dominio.planifi
 una, cada una en su propio proceso (``python -m …``): si una falla o se cae, el planificador sigue y la
 siguiente corre igual. Cada tarea registra su corrida en la base (RNF-M-3); aquí solo queda el log. Lee los
 parámetros en cada vuelta, así que un cambio de horario en el YAML rige sin reiniciar. Al arrancar no pone al
-día las corridas perdidas.
+día las corridas perdidas, salvo el ciclo anual ya activado por una ingesta válida del DEIS.
 """
 
 from __future__ import annotations
@@ -57,6 +57,8 @@ def una_vuelta(
 def correr(ejecutar: Ejecutor = ejecutar_en_proceso) -> None:  # pragma: no cover (ciclo infinito)
     desde = datetime.now(UTC)
     _log("planificador iniciado")
+    codigo = ejecutar(Tarea("recuperar_umbrales", ("sart.tareas.umbrales_tras_ingesta",), None))
+    _log(f"recuperación anual: código {codigo}; continúa la programación habitual")
     while True:
         reloj.sleep(max(1.0, 60 - datetime.now(UTC).second))
         hasta = datetime.now(UTC)

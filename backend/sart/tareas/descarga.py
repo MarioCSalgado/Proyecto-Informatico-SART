@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sart.configuracion import RAIZ_REPOSITORIO
-from sart.db.modelos import CentroSalud, Estacion
+from sart.db.modelos import CentroSalud, Corrida, Estacion
 from sart.db.sesion import crear_motor
 from sart.db.supuestos import parametros_vigentes
 from sart.dominio.valores import FuenteEstacion
@@ -39,6 +39,7 @@ from sart.tareas.carga import (
     cargar_sinca,
 )
 from sart.tareas.corridas import fallas_seguidas, hay_que_avisar, registrar_corrida
+from sart.tareas.umbrales_tras_ingesta import activar_tras_deis, registrar_activacion_deis
 
 
 @dataclass
@@ -47,6 +48,7 @@ class ResumenDescarga:
     fallidas: dict[str, str] = field(default_factory=dict)
     avisos: list[str] = field(default_factory=list)
     omitidas: list[str] = field(default_factory=list)
+    ciclos_anuales: list[dict] = field(default_factory=list)
 
     def texto(self) -> str:
         lineas = [
@@ -58,6 +60,7 @@ class ResumenDescarga:
         ]
         lineas += [f"AVISO: {aviso}" for aviso in self.avisos]
         lineas += [f"SIN URL CONFIGURADA: {nombre}" for nombre in self.omitidas]
+        lineas += [f"Umbrales anuales {c['anio']}: {c['estado']}." for c in self.ciclos_anuales]
         return "\n".join(lineas)
 
 
@@ -211,7 +214,8 @@ def _procesar(
     preparar: Callable,
     obtener: Callable,
     esperar: Callable,
-) -> None:
+    fecha: date,
+) -> Corrida | None:
     cfg = parametros["descarga"]
     reintentos = int(parametros["ingesta"]["reintentos_fuente"])
     if reintentos < 0:
@@ -239,6 +243,8 @@ def _procesar(
                         for origen, destino in publicaciones:
                             _publicar(origen, destino)
                         corrida.filas = filas
+                        if fuente == "DEIS":
+                            registrar_activacion_deis(sesion, fecha=fecha, corrida_id=corrida.id)
                         resumen.cargadas[fuente] = filas
                     break
                 except Exception:
@@ -246,7 +252,9 @@ def _procesar(
                     if intento == reintentos:
                         raise
                     esperar(float(cfg["espera_reintento_segundos"]))
+        return corrida
     except Exception as error:
+        resumen.cargadas.pop(fuente, None)
         resumen.fallidas[fuente] = f"{type(error).__name__}: {error}"
         if hay_que_avisar(sesion, fuente, parametros):
             resumen.avisos.append(
@@ -273,6 +281,37 @@ def correr_descarga(
         raise ValueError(
             "Primero cargue el catálogo de establecimientos (precondición de RF-1)."
         )
+    resumen = ResumenDescarga()
+
+    def procesar(fuente, url, preparar):
+        return _procesar(
+            sesion,
+            resumen,
+            fuente=fuente,
+            url=url,
+            carpeta=carpeta,
+            parametros=parametros,
+            preparar=preparar,
+            obtener=obtener,
+            esperar=esperar,
+            fecha=fecha,
+        )
+
+    def deis(crudo):
+        candidato = crudo.with_suffix(".parquet")
+        crudo.rename(candidato)
+        r = cargar_consultas(sesion, candidato, parametros)
+        return r.filas, [(candidato, carpeta / "at_urg_respiratorio_semanal.parquet")]
+
+    corrida_deis = procesar("DEIS", cfg["deis_url"], deis)
+    if corrida_deis is not None:
+        try:
+            resumen.ciclos_anuales = activar_tras_deis(sesion, corrida_deis.id, fecha=fecha)
+        except Exception as error:
+            resumen.fallidas["recalculo_anual"] = (
+                f"{type(error).__name__}: ciclo pendiente; se reintentará tras una ingesta válida del DEIS."
+            )
+
     estaciones = set(
         sesion.scalars(
             select(Estacion.nombre).where(Estacion.fuente == FuenteEstacion.SINCA)
@@ -286,28 +325,7 @@ def correr_descarga(
         raise ValueError(
             f"Estaciones SINCA fuera del catálogo cargado: {', '.join(sorted(desconocidas))}."
         )
-    resumen = ResumenDescarga(omitidas=sorted(estaciones - set(urls)))
-
-    def procesar(fuente, url, preparar):
-        _procesar(
-            sesion,
-            resumen,
-            fuente=fuente,
-            url=url,
-            carpeta=carpeta,
-            parametros=parametros,
-            preparar=preparar,
-            obtener=obtener,
-            esperar=esperar,
-        )
-
-    def deis(crudo):
-        candidato = crudo.with_suffix(".parquet")
-        crudo.rename(candidato)
-        r = cargar_consultas(sesion, candidato, parametros)
-        return r.filas, [(candidato, carpeta / "at_urg_respiratorio_semanal.parquet")]
-
-    procesar("DEIS", cfg["deis_url"], deis)
+    resumen.omitidas = sorted(estaciones - set(urls))
     for nombre, url in urls.items():
 
         def sinca(crudo, nombre=nombre):

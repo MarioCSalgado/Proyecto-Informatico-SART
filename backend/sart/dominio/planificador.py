@@ -54,6 +54,9 @@ def tareas_programadas(horarios: dict[str, Any]) -> list[Tarea]:
         _hora(horarios["boletin_limite"], "boletin_limite"),
     )
     pronostico = _hora(horarios["pronostico"], "pronostico")
+    ingesta = _hora(horarios["ingesta"], "ingesta")
+    if ingesta > pronostico:
+        raise ErrorHorarios("horarios.ingesta debe quedar antes o a la hora del pronóstico")
     if not pronostico < boletin < limite:
         raise ErrorHorarios("horarios.boletin debe quedar después del pronóstico y antes de boletin_limite")
     cada = int(horarios["seguimiento_cada_minutos"])
@@ -61,7 +64,7 @@ def tareas_programadas(horarios: dict[str, Any]) -> list[Tarea]:
         raise ErrorHorarios("horarios.seguimiento_cada_minutos debe estar entre 1 y 1440")
     return [
         Tarea("respaldo", ("sart.respaldo", "crear"), _hora(horarios["respaldo"], "respaldo")),
-        Tarea("ingesta", ("sart.tareas.descarga",), _hora(horarios["ingesta"], "ingesta")),
+        Tarea("ingesta", ("sart.tareas.descarga",), ingesta),
         Tarea("pronostico", ("sart.tareas", "semanal"), pronostico, solo_dia=dia),
         Tarea(
             "alerta_ambiental",

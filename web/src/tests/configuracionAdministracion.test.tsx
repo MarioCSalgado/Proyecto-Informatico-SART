@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import clienteApi from '../servicios/clienteApi.ts'
 const CENTRO = { codigo_deis: 100001, nombre: 'SAR de prueba' }
 const SIN_UMBRAL = { codigo_deis: 100002, nombre: 'SAPU sin umbral' }
 const UMBRAL = { umbral_atencion: 650, umbral_alerta: 713, origen: 'calculado', anios_usados: '2022–2024' }
+const MANUAL = { ...UMBRAL, origen: 'manual', anios_usados: null }
 const CLAVE_K = 'regla_alerta.k_margen'
 const CLAVE_SUR = 'dotacion.horas_funcionamiento_semana.SUR'
 const UMBRALES = 'administracion/umbrales'
@@ -84,6 +85,97 @@ describe('RF-9 y RB-3 · Umbrales por centro', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Atención debe ser menor o igual que Alerta.')
     expect(put).not.toHaveBeenCalled()
   })
+
+  it('ofrece restablecer solo al seleccionar un centro con umbral manual', async () => {
+    const usuario = userEvent.setup()
+    vi.spyOn(clienteApi, 'get').mockResolvedValue({ data: [
+      { centro: CENTRO, umbral: MANUAL }, { centro: SIN_UMBRAL, umbral: null },
+      { centro: { codigo_deis: 100003, nombre: 'SAR calculado' }, umbral: UMBRAL },
+    ] })
+    render(<UmbralesAdministracion />)
+    await screen.findByRole('option', { name: CENTRO.nombre })
+    const accion = () => screen.queryByRole('button', { name: 'Restablecer cálculo automático' })
+    expect(accion()).not.toBeInTheDocument()
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    expect(accion()).toBeEnabled()
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100002')
+    expect(accion()).not.toBeInTheDocument()
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100003')
+    expect(accion()).not.toBeInTheDocument()
+  })
+
+  it('restablece con motivo obligatorio y usa los valores devueltos, sin enviar el borrador manual', async () => {
+    const usuario = userEvent.setup()
+    vi.spyOn(clienteApi, 'get').mockResolvedValue({ data: [{ centro: CENTRO, umbral: MANUAL }] })
+    const post = vi.spyOn(clienteApi, 'post').mockResolvedValue({ data: { centro: CENTRO, umbral: UMBRAL } })
+    const put = vi.spyOn(clienteApi, 'put').mockResolvedValue({})
+    render(<UmbralesAdministracion />)
+    await screen.findByRole('option', { name: CENTRO.nombre })
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    await usuario.type(screen.getByLabelText('Motivo del cambio'), '   ')
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer cálculo automático' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('El motivo del cambio es obligatorio.')
+    expect(post).not.toHaveBeenCalled()
+
+    await usuario.clear(screen.getByLabelText('Atención desde'))
+    await usuario.type(screen.getByLabelText('Motivo del cambio'), 'Fin de la excepción  ')
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer cálculo automático' }))
+    expect(await screen.findByText('Cálculo automático restablecido.')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledExactlyOnceWith(`${UMBRALES}/100001/restablecer-automatico`, {
+      motivo: 'Fin de la excepción',
+    })
+    expect(put).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Atención desde')).toHaveValue(650)
+    expect(screen.getByLabelText('Alerta desde')).toHaveValue(713)
+    expect(screen.getByLabelText('Motivo del cambio')).toHaveValue('')
+    expect(screen.getByText(/Umbral vigente: calculado.*2022–2024/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restablecer cálculo automático' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [409, 'El centro no tiene suficientes semanas válidas para restablecer el cálculo.',
+      'El centro no tiene suficientes semanas válidas para restablecer el cálculo.'],
+    [403, 'Prohibido', 'Solo un administrador puede acceder a la configuración.'],
+    [401, 'Sesión vencida', 'Inicie sesión para acceder a la configuración.'],
+    [500, 'Detalle interno', 'No se pudo restablecer el cálculo automático.'],
+  ])('conserva el manual y el motivo ante un error HTTP %s', async (estado, detalle, mensaje) => {
+    const usuario = userEvent.setup()
+    vi.spyOn(clienteApi, 'get').mockResolvedValue({ data: [{ centro: CENTRO, umbral: MANUAL }] })
+    vi.spyOn(clienteApi, 'post').mockRejectedValue(errorApi(estado as number, detalle as string))
+    render(<UmbralesAdministracion />)
+    await screen.findByRole('option', { name: CENTRO.nombre })
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    await usuario.type(screen.getByLabelText('Motivo del cambio'), 'Fin de excepción')
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer cálculo automático' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje as string)
+    expect(screen.getByText(/Umbral vigente: manual/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Alerta desde')).toHaveValue(713)
+    expect(screen.getByLabelText('Motivo del cambio')).toHaveValue('Fin de excepción')
+    expect(screen.getByRole('button', { name: 'Restablecer cálculo automático' })).toBeEnabled()
+    expect(screen.queryByText('Cálculo automático restablecido.')).not.toBeInTheDocument()
+  })
+
+  it('bloquea cambios y solicitudes duplicadas mientras restablece', async () => {
+    const usuario = userEvent.setup()
+    vi.spyOn(clienteApi, 'get').mockResolvedValue({ data: [{ centro: CENTRO, umbral: MANUAL }] })
+    let completar!: (respuesta: { data: { centro: typeof CENTRO; umbral: typeof UMBRAL } }) => void
+    const post = vi.spyOn(clienteApi, 'post').mockImplementation(() => new Promise((resolve) => {
+      completar = resolve
+    }))
+    render(<UmbralesAdministracion />)
+    await screen.findByRole('option', { name: CENTRO.nombre })
+    await usuario.selectOptions(screen.getByLabelText('Centro a configurar'), '100001')
+    await usuario.type(screen.getByLabelText('Motivo del cambio'), 'Restablecer')
+    await usuario.dblClick(screen.getByRole('button', { name: 'Restablecer cálculo automático' }))
+    expect(screen.getByRole('button', { name: 'Restableciendo…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar umbrales' })).toBeDisabled()
+    for (const etiqueta of ['Centro a configurar', 'Atención desde', 'Alerta desde', 'Motivo del cambio']) {
+      expect(screen.getByLabelText(etiqueta)).toBeDisabled()
+    }
+    expect(post).toHaveBeenCalledTimes(1)
+    await act(async () => completar({ data: { centro: CENTRO, umbral: UMBRAL } }))
+    expect(await screen.findByText('Cálculo automático restablecido.')).toBeInTheDocument()
+  })
 })
 
 describe('RF-9 y TC-17 · Parámetros editables', () => {
@@ -153,12 +245,15 @@ describe('RF-9 · Historial de configuración', () => {
         valor_anterior: 0.4, valor_nuevo: 0, motivo: 'Sin margen', centro: null },
       { fecha, autor_id: null, autor_rol: 'sistema', accion: 'recalculo_umbral', entidad_id: '1',
         valor_anterior: null, valor_nuevo: UMBRAL, motivo: 'RB-3', centro: CENTRO },
+      { fecha, autor_id: 7, autor_rol: 'administrador', accion: 'recalculo_umbral', entidad_id: '1',
+        valor_anterior: MANUAL, valor_nuevo: { ...UMBRAL, operacion: 'restablecer_calculo_automatico' },
+        motivo: 'Fin de excepción', centro: CENTRO },
     ] })
     render(<HistorialConfiguracion />)
 
     const tabla = await screen.findByRole('table', { name: 'Historial de cambios de configuración' })
     const filas = within(tabla).getAllByRole('row')
-    expect(filas).toHaveLength(3)
+    expect(filas).toHaveLength(4)
     expect(filas[1]).toHaveTextContent('Margen de alerta (k)')
     expect(filas[1]).toHaveTextContent('Administrador (#7)')
     expect(filas[1]).toHaveTextContent('0,4')
@@ -169,6 +264,11 @@ describe('RF-9 · Historial de configuración', () => {
     expect(filas[2]).toHaveTextContent('Sistema')
     expect(filas[2]).toHaveTextContent('Sin valor')
     expect(filas[2]).toHaveTextContent('Atención 650 · Alerta 713')
+    expect(filas[3]).toHaveTextContent('Restablecimiento automático')
+    expect(filas[3]).toHaveTextContent('Administrador (#7)')
+    expect(filas[3]).toHaveTextContent('(manual)')
+    expect(filas[3]).toHaveTextContent('(calculado)')
+    expect(filas[3]).toHaveTextContent('Fin de excepción')
     expect(get).toHaveBeenCalledWith(HISTORIAL, expect.objectContaining({ signal: expect.anything() }))
   })
 

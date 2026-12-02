@@ -1,5 +1,179 @@
 # Avance del código
 
+## RF-3 / RF-9 / RB-3 / RF-10 · Validación general #32/#36, fase 5 (01/12/2026)
+
+Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria tras la comprobación visual satisfactoria del 01/12/2026.
+[Evidencia, límites y pasos de demostración](validacion_umbrales_anuales.md).
+
+Frontend completo: **81 pruebas aprobadas en 12 archivos**, ESLint, TypeScript y build correctos.
+Advertencia no bloqueante del paquete principal mayor de 500 kB. Backend general: **615 aprobadas y
+12 omitidas**, sin fallos, con PostgreSQL 16.16 aislado. Cobertura global **93 %** y dominio/tareas **92 %**
+(mínimo 70 %). Las omisiones requieren datos reales (8), Mailpit (1) o el contenedor de restauración (3).
+Los 98 casos de las fases 1, 3 y 4 y las cuatro pruebas de migraciones aprobaron sin omisiones, incluidas
+concurrencia, transacciones, upgrade/downgrade y correspondencia del esquema con los modelos. Ruff y
+`git diff --check` correctos. Advertencia existente de Starlette sobre su cliente de pruebas.
+
+Nueva demo personal en `sart_demo_anual_7b77ffdf`, PostgreSQL 16.16, web `http://127.0.0.3:5175`, proxy
+a backend `8002`. Inicio de sesión y rutas de T7/T8 verificados por HTTP. Ensayo independiente completo
+aprobado en otra base nueva: corte, recuperación, no duplicación, manual antiguo y versiones de T8.
+La simulación final también se ejecutó sobre la demo personal y su revisión visual fue satisfactoria. Los archivos,
+credenciales y datos sintéticos se encuentran fuera del repositorio. No se cambiaron `.env`, el reloj
+del equipo, Docker ni los servicios anteriores. El predictor de la demo es controlado; no valida el GLM.
+No quedaron bases `sart_prueba_*`. El clúster aislado 55432 permanece activo para las dos bases nuevas
+de demo/ensayo. No hay cambios de producción en fase 5. El ciclo 2026 quedó completado con un intento;
+100001 pasó de 40/50 a 137,25/146,10 y ambos manuales conservaron 70/90. T8 conserva cuatro alertas.
+TC-19 continúa parcial y falta trasladar las decisiones al informe y la especificación generada.
+
+## RF-1 / RF-3 / RB-3 / T11 · Activación tras DEIS, fase 4 (01/12/2026)
+
+La descarga diaria y `sart.catalogo cargar --consultas ...` registran la activación del año desde marzo,
+en la misma confirmación que la corrida DEIS aceptada. Solo una corrida DEIS exitosa, terminada y con
+registros admitidos permite ejecutar el ciclo, en una sesión independiente después del commit. Un corte
+entre esa confirmación y el cálculo deja el año pendiente y la referencia a su corrida DEIS. El arranque
+del planificador verifica esa evidencia confirmada y recupera el pendiente sin esperar otra ingesta.
+También se reintenta tras una nueva ingesta válida. Se recuperan pendientes incluso en enero/febrero; no se
+crean ciclos históricos sin activación ni se anticipa el año actual antes del mes configurado.
+
+Si coinciden varios años pendientes, se evalúa una sola vez el ciclo activado más reciente, con los datos
+y parámetros vigentes. Solo al completarlo se registran los anteriores como cubiertos por ese año, con
+el mismo corte, cero versiones adicionales y auditoría explícita. El cierre es atómico: un fallo o la
+ausencia de centros elegibles deja los pendientes abiertos; no se simulan recálculos históricos separados.
+
+El cálculo ocurre antes de procesar SINCA y Open-Meteo. Sus fallos, incluida una configuración SINCA
+incorrecta, no bloquean el ciclo DEIS. Si falla el cálculo, se informa por separado, sin convertir DEIS
+en una fuente fallida ni impedir las demás descargas. El tipo y la etapa del error quedan en el ciclo y
+la auditoría, sin copiar mensajes arbitrarios; la corrida de pronóstico registra el uso del umbral anterior.
+Una falla en la confirmación de la corrida no puede
+activar el ciclo ni anunciar la fuente como cargada correctamente.
+
+T11 mantiene las mismas tareas, comandos y ejecución secuencial. Se valida que la ingesta no esté
+programada después del pronóstico (si coinciden, la ingesta va primero). El proceso de ingesta incluye el
+ciclo antes de terminar, por lo que el pronóstico posterior utiliza el umbral confirmado. Si el cálculo
+falla, T11 conserva su política de continuar: el pronóstico usa el último umbral vigente. No se añadió una
+tarea anual periódica ni recuperación general de horarios perdidos. Al iniciar se ejecuta únicamente la
+recuperación de ciclos anuales ya activados; si falla, la programación normal continúa. `--mostrar` sigue
+siendo de consulta. Una ingesta o recuperación lenta puede retrasar las tareas siguientes.
+
+Pruebas en `backend/tests/test_rf3_activacion_deis.py`: fechas simuladas, carga real de archivos sintéticos,
+transportes sin red, interrupciones antes/después del commit, cambio de año, pronóstico con umbral nuevo o
+anterior, fallos ambientales y concurrencia sobre PostgreSQL temporal. Se conserva la fase 3 validada;
+la fase 4 fue validada por la usuaria; esto no constituye validación con fuentes externas reales o cron de producción.
+
+Verificación inicial del 01/12, previa a la revisión adicional: **604 pruebas backend aprobadas y 12
+omitidas**, sin fallos. Los **26 casos nuevos
+aprobaron: 24 con SQLite y 2 con PostgreSQL 16.16**, incluidos ingestas concurrentes y rechazo de corridas
+sin confirmar. Cobertura de dominio/tareas **92 %** (mínimo exigido: 70 %), activación nueva **100 %**;
+Ruff y `git diff --check` sin errores. Las omisiones requieren datos reales, Mailpit o el entorno Docker de
+restauración; no corresponden a esta integración.
+
+Revisión adicional de los cuatro escenarios: se reprodujo el cálculo doble de dos años pendientes y se
+añadieron pruebas de recuperación sin ingesta, validación de su evidencia, cierre conjunto reversible y
+diagnóstico del pronóstico. Tras `git fetch origin`, los nueve PR abiertos (#1, #26, #27, #30–#35) conservan
+las migraciones 0001–0008 idénticas a `origin/main`, sin cambios de modelos: no hay colisión de revisión
+con 0009 a sus commits consultados. Esto verifica el esquema, no una integración general de sus ramas.
+
+Resultado de esta revisión: **166 pruebas relacionadas aprobadas y 1 omitida** por falta del dataset real
+opcional, sin fallos. Incluye control anual, descarga, T11, pronóstico, T7, T8 y migraciones. El módulo de
+fase 4 reúne ahora **37 casos aprobados: 32 SQLite y 5 PostgreSQL 16.16**. Se verificaron bloqueos con dos
+ingestas concurrentes y un año anterior pendiente, reversión del cierre conjunto y reintento sin ingesta.
+Ruff, `git diff --check` y la única cabeza Alembic 0009: correctos. No se modificaron la base habitual,
+la demostración ni los PR consultados. La fase 4 fue validada y guardada posteriormente en `cc0e895`.
+
+## RF-3 / RF-9 / RB-3 · Control persistente del ciclo anual, fase 3 (01/12/2026)
+
+Servicio interno `procesar_ciclo_anual(sesion, anio, fecha=...)` y migración aditiva 0009 para
+`ciclo_anual_umbrales`: un registro por año, pendiente/completado, intentos, último error, corte o evidencia
+previa y resumen de omisiones. El año explícito permite recuperar un pendiente después de diciembre.
+Antes del mes configurado no inicia ese ciclo. En esta fase el servicio quedó independiente;
+su conexión con la ingesta y el planificador corresponde a la fase 4 descrita arriba.
+
+El bloqueo del año serializa intentos concurrentes. Las consultas permanecen estables durante RB-4/RB-3;
+los parámetros se leen después de obtener los bloqueos. Umbrales, marcas y cierre se confirman juntos.
+Un fallo de procesamiento revierte cambios y guarda el intento pendiente. Una desconexión antes del commit
+revierte todo el intento, incluido su contador: no deja un cierre falso y permite reintentar. No hay un estado
+«en curso» persistente que requiera caducidad.
+Se respetan todos los manuales y se conservan umbrales anteriores de centros sin historia suficiente, con
+advertencias y omisiones registradas. Sin centros elegibles por historia no cierra el ciclo; con elegibles,
+solo cierra tras procesarlos todos, incluidas las omisiones justificadas por origen manual.
+
+En el primer intento, acreditar un recálculo anterior exige una corrida exitosa del año desde marzo,
+su cantidad de centros, auditorías de sistema y versiones calculadas concordantes dentro de la corrida.
+La ausencia de evidencia completa obliga a recalcular. El legado no guardaba el corte exacto: al acreditarlo
+se conserva el identificador de evidencia y no se inventa una fecha de corte. Los nuevos recálculos
+extraordinarios quedan identificados en auditoría y no acreditan ni cierran el ciclo anual. Tampoco lo hace
+«Restablecer cálculo automático» de T7. Las versiones originales usadas por T8 permanecen intactas.
+
+Pruebas en `backend/tests/test_rf3_ciclo_anual_umbrales.py` con SQLite en memoria y bases PostgreSQL 16
+temporales, incluidos bloqueos, ajuste de parámetros durante la espera, fallo parcial, pérdida real de la
+conexión y migración con datos previos. La fase 3 fue validada por la usuaria; la activación tras una ingesta válida del
+DEIS corresponde exclusivamente a la fase 4. No se migraron la base habitual ni la demostración manual.
+
+Verificación del 01/12: **578 pruebas backend aprobadas y 12 omitidas**, cobertura de dominio/tareas del
+**92 %** y del servicio nuevo del **98 %**. Los **42 casos nuevos aprobaron: 17 con SQLite y 25 con PostgreSQL
+16.16**, sin omisiones. Incluyen regresión del caso de parámetros leídos antes de esperar el bloqueo,
+corregido leyendo los valores después de obtener los bloqueos. Las omisiones de la suite completa requieren
+datos reales, SMTP con Mailpit o el contenedor de restauración; ninguna se debe a PostgreSQL no disponible.
+Ruff y `git diff --check` sin errores. No se repitieron las verificaciones de frontend: su código no cambió
+desde la fase 2 validada.
+
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 2 (01/12/2026)
+
+La pestaña «Umbrales» de Administración ofrece «Restablecer cálculo automático» solo cuando el centro
+seleccionado tiene un umbral manual. Reutiliza el motivo obligatorio del formulario y llama al endpoint de
+la fase 1; no envía los valores del borrador manual. Actualiza los valores, origen y ventana desde la respuesta,
+limpia el motivo y bloquea nuevas acciones mientras espera. Si falla, conserva los valores y el motivo;
+el HTTP 409 muestra la explicación de falta de historia. El historial identifica la operación como
+«Restablecimiento automático» con autor, motivo y valores anteriores/nuevos al abrir su pestaña.
+
+Se conservan los estilos, la edición manual, los parámetros y las pestañas de T7. La ruta de Administración
+sigue restringida a administradores y la API vuelve a comprobar el rol. No se implementó el ciclo anual (#36).
+Pruebas de interfaz y navegación en `configuracionAdministracion.test.tsx` y `pantallas.test.tsx`.
+La usuaria completó satisfactoriamente la comprobación visual en una demostración aislada con PostgreSQL
+16.16 y datos sintéticos: edición manual, motivo obligatorio, restablecimiento, origen y valores actualizados,
+auditoría y rechazo por historia insuficiente. No se modificó la base habitual.
+
+Validación del 01/12: **81 pruebas frontend aprobadas** (8 nuevas, más ampliaciones del historial y permisos),
+ESLint, TypeScript y build sin errores. El build avisa del paquete principal mayor de 500 kB; no bloquea la
+compilación. Se restauró `node_modules` desde el lockfile porque faltaban dependencias del mapa, sin cambiar
+`package.json` ni `package-lock.json`. La fase 2 quedó validada mediante pruebas automatizadas y revisión manual.
+
+Comprobación manual en una base de pruebas: entrar como administradora, abrir Administración → Umbrales,
+elegir un centro con umbral manual, escribir el motivo y pulsar «Restablecer cálculo automático». Verificar
+los valores calculados y el registro en Historial. Sin historia suficiente, debe mostrarse el motivo del
+rechazo y mantenerse el manual; sin motivo, no debe enviarse la solicitud.
+
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 1 (01/12/2026)
+
+Backend disponible mediante `POST /administracion/umbrales/{codigo_deis}/restablecer-automatico`, solo para
+administradores, con `{"motivo": "justificación"}` y sin otros campos. Devuelve el mismo contrato de umbral
+por centro de T7 (200). Sin sesión: 401; rol no permitido: 403; centro inexistente: 404; sin umbral vigente
+o sin datos válidos suficientes: 409; cuerpo inválido: 422. Repetir cuando ya es calculado devuelve el vigente
+sin versiones ni auditorías adicionales.
+
+Reutiliza RB-3 y los parámetros vigentes, con mínimo de 52 semanas. Conserva el manual anterior y confirma
+marcas RB-4, reemplazo y auditoría en una transacción. La auditoría usa `recalculo_umbral`, compatible con T7,
+con autor administrador, motivo, valores anteriores/nuevos, ventana y operación
+`restablecer_calculo_automatico`. Los nuevos cálculos guardan la ventana propia de cada centro.
+T8 conserva los umbrales originales y la siguiente corrida puede utilizar el reemplazo.
+
+No se añadió interfaz, migración ni control del ciclo anual: pendientes de las fases siguientes (#32, #36).
+Las pruebas nuevas están en `backend/tests/test_rf9_restablecer_umbrales.py`, con SMTP bloqueado y bases
+aisladas. Los casos PostgreSQL reutilizan el fixture de T7, que verifica `sart_prueba_*` y `current_database()`
+antes de migrar. Cubren persistencia y concurrencia con otro restablecimiento, edición manual y recálculo
+extraordinario.
+
+Verificación del 01/12: regresión backend con **523 aprobadas y 24 omitidas**, cobertura de dominio/tareas
+del **92 %**. En esa ejecución no estaba disponible PostgreSQL; también se omitieron comprobaciones
+opcionales que requieren datos reales, Mailpit o el contenedor de respaldos. El archivo nuevo obtuvo
+**15 aprobadas con SQLite** y, en una ejecución posterior, **4 aprobadas con PostgreSQL 16.16**, sin omisiones
+entre esos cuatro casos. Se validaron persistencia, idempotencia y las tres situaciones de concurrencia.
+
+PostgreSQL se ejecutó con binarios portables en una carpeta temporal, solo en `127.0.0.1:55432`, con
+credenciales nuevas y `DATABASE_URL` exclusiva del proceso de pruebas. Se verificaron versión, directorio y
+conexión antes de migrar. El fixture eliminó las bases `sart_prueba_*` y la instancia temporal se detuvo al
+terminar. No se modificaron la base habitual, el PostgreSQL 18 existente en 5432, `.env` ni Docker Compose.
+Ruff y `git diff --check` sin errores.
+
 Estado al **30 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo y los PR #1, #26, #27 y #30 a #33; el 27/11, RF-4 en todas las comunas, la comparación con un modelo alternativo y TC-12 y TC-19 con datos reales (ver `docs/tareas_equipo.md`)
 sobre la base del 14/11. Este documento
 resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para el asistente de código está en
