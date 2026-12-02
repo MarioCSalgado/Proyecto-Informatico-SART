@@ -44,6 +44,11 @@ mp25_niveles:                # RB-1 (D.S. 12/2011 y PPDA D.S. 6/2018), promedio 
   preemergencia_desde: 110
   emergencia_desde: 170
 
+boletin:                     # RF-8 (decisión de la entrega del 29/11, pendientes #63)
+  llm:                       # null = siempre la plantilla. Necesita ANTHROPIC_API_KEY en .env; sin ella, plantilla
+    modelo: claude-haiku-5-5 # API de Anthropic: USD 0,10 / 0,50 por millón de tokens de entrada / salida
+    max_tokens: 4000         # el texto pide ≤ 120 palabras; el resto deja espacio al razonamiento del modelo
+
 notificaciones:              # RB-2, RF-5, RF-15
   reenvio_horas: 24
   escalamiento_horas: 48
