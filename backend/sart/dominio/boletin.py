@@ -144,7 +144,10 @@ def redactar_boletin(
     prompt = prompt_boletin(anio, semana, filas)
     if _datos_personales(prompt, list(cuentas)):
         raise ErrorDatosPersonales("El texto para el LLM nombra a un usuario: no se envía.")
-    texto = redactor(prompt)
-    if problemas_del_texto(texto, filas, anio=anio, semana=semana):
+    try:
+        texto = redactor(prompt)
+    except Exception:  # sin red, negativa o error del proveedor: el boletín sale igual, con la plantilla
+        return plantilla, "plantilla"
+    if not texto.strip() or problemas_del_texto(texto, filas, anio=anio, semana=semana):
         return plantilla, "plantilla"
     return texto, "llm"
