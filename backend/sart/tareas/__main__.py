@@ -18,15 +18,20 @@ import argparse
 import sys
 from datetime import date, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from sart.configuracion import obtener_configuracion
 from sart.db.alertas import alertas_por_notificar
+from sart.db.modelos import Alerta
 from sart.db.sesion import SinBaseDeDatos, crear_motor
+from sart.db.supuestos import parametros_vigentes
 from sart.parametros import ErrorParametros
 from sart.tareas.ambiental import ErrorCorridaAmbiental, correr_ambiental
 from sart.tareas.boletin import enviar_boletin
 from sart.tareas.notificaciones import notificar_alertas
 from sart.tareas.precision_pronostico import evaluar_tc12_desde_bd
+from sart.tareas.redactor_llm import redactor_desde_configuracion
 from sart.tareas.seguimiento import seguir_notificaciones
 from sart.tareas.semanal import ErrorCorridaSemanal, correr_semanal
 from sart.tareas.semanas_y_umbrales import marcar_semanas
@@ -111,6 +116,17 @@ def _ambiental(fecha: date | None) -> int:
         with Session(motor) as session:
             try:
                 resumen = correr_ambiental(session, fecha = fecha)
+                # RF-4/RF-5: solo las alertas evaluadas en esta corrida. T4 omite
+                # las ya notificadas y conserva su límite de intentos de envío.
+                alertas = list(session.scalars(
+                    select(Alerta).where(Alerta.id.in_(resumen.alertas_evaluadas)).order_by(Alerta.id)
+                ))
+                envio = (
+                    notificar_alertas(session, alertas)
+                    if alertas
+                    else {"correos_enviados": 0, "correos_fallidos": 0, "notificaciones": 0}
+                )
+                session.commit()
             except (
                 ErrorCorridaAmbiental,
                 ValueError,
@@ -123,6 +139,11 @@ def _ambiental(fecha: date | None) -> int:
         motor.dispose()
 
     print(resumen.texto())
+    print(
+        f"RF-5: {envio['correos_enviados']} correo(s) enviado(s), "
+        f"{envio['correos_fallidos']} fallido(s), "
+        f"{envio['notificaciones']} notificación(es) registrada(s)."
+    )
     return 0
 
 def _tc12() -> int:
@@ -201,7 +222,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.tarea == "seguimiento":
         return _con_correo("Seguimiento RB-2", seguir_notificaciones)
     if args.tarea == "boletin":
-        return _con_correo("Boletín RF-8", lambda sesion: enviar_boletin(sesion, hoy=args.fecha))
+        def boletin(sesion):  # RF-8: con LLM si boletin.llm y ANTHROPIC_API_KEY están configurados (#63)
+            redactor = redactor_desde_configuracion(
+                parametros_vigentes(sesion), clave=obtener_configuracion().anthropic_api_key
+            )
+            return enviar_boletin(sesion, hoy=args.fecha, redactor=redactor)
+
+        return _con_correo("Boletín RF-8", boletin)
 
     return 1  # pragma: no cover (argparse exige una tarea)
 

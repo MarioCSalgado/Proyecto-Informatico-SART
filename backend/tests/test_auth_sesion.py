@@ -87,6 +87,9 @@ def test_token_alterado_da_401(cliente, crear_cuenta):
     crear_cuenta("jefatura@demo.sart", "jefatura")
     _entrar(cliente, "jefatura@demo.sart")
     token = cliente.cookies.get(NOMBRE_COOKIE)
+    # Borrar antes de poner la alterada: con httpx2 (que trae el SDK de Anthropic) «set» agrega una segunda
+    # cookie en vez de reemplazar la que puso el servidor, y se seguiría mandando la válida.
+    cliente.cookies.clear()
     cliente.cookies.set(NOMBRE_COOKIE, token[:-2] + ("aa" if not token.endswith("aa") else "bb"))
 
     assert cliente.get("/auth/yo").status_code == 401
