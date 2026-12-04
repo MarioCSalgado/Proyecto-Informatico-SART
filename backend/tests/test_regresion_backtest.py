@@ -3,16 +3,19 @@ TC-03, TC-04).
 
 Debe reproducir (CLAUDE.md, PASOS.md parte 6), con la especificación ``solo_rezagos``:
 - WAPE 14,9 %;
-- con k = 0: precisión 0,85 y sensibilidad 0,48;
-- con k = 0,4: precisión 0,73 y sensibilidad 0,66;
-- línea base «semana anterior»: precisión 0,69 y sensibilidad 0,68.
+- con k = 0: precisión 0,84 y sensibilidad 0,48;
+- con k = 0,4: precisión 0,71 y sensibilidad 0,66;
+- línea base «semana anterior»: precisión 0,68 y sensibilidad 0,68.
 
-Usa el panel real que armó el notebook (``datos/procesados/panel_semanal.parquet``, fuera de git) y se
-salta si no está, como en CI, donde solo hay ``datos/prueba``. Corre con las reglas del sistema decididas el
-14/11: semana de referencia con cobertura de 90 % (RB-4) y umbrales con las últimas 156 semanas válidas del
-entrenamiento (RB-3). Con las condiciones del notebook (80 % y los últimos 3 años: 2019, 2022 y 2023) da
-exactamente lo mismo: la semana de referencia es la misma (27/09/2026) y esos 3 años suman justo 156 semanas.
-Se evalúa, como el notebook, sobre las filas que ambas especificaciones pueden pronosticar.
+Usa el panel real (``datos/procesados/panel_semanal.parquet``, fuera de git), regenerado el 02/12/2026 con
+la señal viral corregida (influenza + total de atenciones por COVID-19 U07.1/U07.2, pendientes #26 y #58) y
+datos hasta el 08/11/2026; es idéntico al que arma el sistema
+(``test_rf2_panel_real_equivalente_al_notebook``).
+El panel anterior, del 27/10, quedó como ``panel_semanal_2026-10-27.parquet``. Se salta si no está, como en
+CI, donde solo hay ``datos/prueba``. Corre con las reglas del sistema: semana de referencia con cobertura de
+90 % (RB-4; da el 01/11/2026, porque la del 08/11 viene incompleta) y umbrales con las últimas 156 semanas
+válidas del entrenamiento (RB-3). Se evalúa, como el notebook, sobre las filas que ambas especificaciones
+pueden pronosticar.
 """
 
 import pandas as pd
@@ -111,7 +114,7 @@ def test_tc03_wape_14_9(backtest):
     assert wape <= metricas(base["y"], base["y_l1"])["WAPE_%"]
 
 
-@pytest.mark.parametrize(("k", "precision", "sensibilidad"), [(0, 0.85, 0.48), (0.4, 0.73, 0.66)])
+@pytest.mark.parametrize(("k", "precision", "sensibilidad"), [(0, 0.84, 0.48), (0.4, 0.71, 0.66)])
 def test_tc04_precision_y_sensibilidad_segun_k(backtest, k, precision, sensibilidad):
     """RNF-Q-2 y TC-04: la regla con margen k (RB-3) en el backtest."""
     d = backtest.assign(con_margen=con_margen(backtest, k, MODELO["nivel_intervalo"]))
@@ -125,7 +128,7 @@ def test_linea_base_semana_anterior(backtest):
     d = backtest.assign(pred=backtest["y_l1"]).dropna(subset=["pred"])
     resultado = evaluar_alertas(d)
 
-    assert (round(resultado["precision"], 2), round(resultado["sensibilidad"], 2)) == (0.69, 0.68)
+    assert (round(resultado["precision"], 2), round(resultado["sensibilidad"], 2)) == (0.68, 0.68)
 
 
 def test_tc11_cobertura_del_intervalo(backtest):

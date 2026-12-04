@@ -306,11 +306,11 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
 - 17/11, todo integrado, con PostgreSQL y `datos/`: backend **507 pruebas pasan y 4 se saltan** (Mailpit y las
   tres opcionales de datos reales); cobertura de `sart/dominio` + `sart/tareas` **93 %** (RNF-M-1 pide ≥ 70 %);
   ruff 0 errores. Web: **73 pruebas** con Vitest, lint y build sin errores. Unos 6 minutos.
-- Regresión del backtest 2024–2026 con el panel del notebook: WAPE 14,9 %; k = 0 → precisión 0,85 y sensibilidad
-  0,48; k = 0,4 → 0,73 y 0,66; línea base «semana anterior» → 0,69 y 0,68; cobertura del intervalo 91,1 %.
-- Con el panel que arma el sistema desde el archivo real del DEIS (T1, 17/11): WAPE 14,89 %; k = 0,4 →
-  precisión 0,717 y sensibilidad 0,653; cobertura 91,0 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la
-  precisión (pendientes #58).
+- Regresión del backtest 2024–2026 (04/12, panel regenerado con la señal viral corregida, idéntico al del
+  sistema, datos al 08/11/2026; pendientes #58): WAPE 14,91 % (semana anterior 14,93 %); k = 0 → precisión 0,836
+  y sensibilidad 0,480; k = 0,4 → 0,712 y 0,657; línea base «semana anterior» → 0,683 y 0,683; cobertura del
+  intervalo 91,1 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la precisión. Con el panel viejo del
+  notebook (27/10) eran 14,86 %, 0,847/0,476, 0,726/0,659 y 0,689/0,685.
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
 - 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
   quasi-Poisson da WAPE 14,90 %, precisión 0,709 y sensibilidad 0,652 en 2024 al 15/11/2026; la Binomial
@@ -338,7 +338,7 @@ Las tareas T1 a T12 están integradas. Queda:
 | Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
 | Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
 | Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
-| Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
+| Que Daniel confirme la señal viral del panel real y pasar las cifras nuevas al informe, §2.7 (pendientes #58) | RF-1, RF-2 |
 
 Cada fila está detallada en `docs/tareas_equipo.md` y `docs/pendientes_informe.md`.
 
