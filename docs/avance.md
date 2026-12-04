@@ -341,6 +341,7 @@ Las tareas T1 a T12 están integradas. Queda:
 | Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
 
 Cada fila está detallada en `docs/tareas_equipo.md` y `docs/pendientes_informe.md`.
+Las decisiones del modelo (#60, #61, #62, #64, #65) tienen opciones y recomendación en `docs/decisiones_modelo.md`.
 
 ## Decisiones ya tomadas
 
