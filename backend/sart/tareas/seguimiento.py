@@ -181,7 +181,9 @@ def seguir_notificaciones(
                 resultado["escaladas"] = len(por_escalar)
             resultado["correos_fallidos"] += salio.count(False)
 
-    resultado["fallidas_avisadas"], fallidos = _avisar_fallidas(sesion, base, transportador, intentos)
+    resultado["fallidas_avisadas"], fallidos = _avisar_fallidas(
+        sesion, base, transportador, intentos, parametros
+    )
     resultado["correos_fallidos"] += fallidos
     sesion.flush()
     return resultado
@@ -193,7 +195,7 @@ def _cuenta(sesion: Session, notificacion: Notificacion) -> str:
 
 
 def _avisar_fallidas(
-    sesion: Session, base: str, transportador: Transportador, intentos: int
+    sesion: Session, base: str, transportador: Transportador, intentos: int, parametros: dict
 ) -> tuple[int, int]:
     """RF-15 E2: un correo a los administradores con las fallidas que todavía no se avisaron."""
     avisadas = set(
@@ -222,9 +224,14 @@ def _avisar_fallidas(
     for alerta_id, notificaciones in por_alerta.items():
         alerta = sesion.get(Alerta, alerta_id)
         cuentas = ", ".join(_cuenta(sesion, n) for n in notificaciones)
-        lineas.append(f"- {_lugar(sesion, alerta)}: nivel {alerta.nivel} ({cuentas}).")
+        nivel, emision = nivel_y_emision(alerta, parametros)
+        lineas.append(
+            f"- {_lugar(sesion, alerta)}: {alerta.tipo.value}, nivel {nivel}, emitida el {emision} "
+            f"({cuentas})."
+        )
     lineas += ["", f"Revise el correo de esas cuentas en Administración: {base}/administracion"]
-    asunto = f"SART: {len(fallidas)} aviso(s) de alerta sin enviar"
+    cuantos = "1 aviso" if len(fallidas) == 1 else f"{len(fallidas)} avisos"
+    asunto = f"SART: {cuantos} de alerta sin enviar"
     salio = [
         enviar_con_reintentos(transportador, a.correo, asunto, "\n".join(lineas), intentos)
         for a in administradores
