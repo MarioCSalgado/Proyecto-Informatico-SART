@@ -324,6 +324,11 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 - TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
   solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
+- Demo E5 (05/12): ensayo completo con datos reales en una copia de `sart_real` (umbral bajado en vivo, corrida
+  `--fecha`, correo en Mailpit, acuse y historial). Arreglos que salieron del ensayo (rama
+  `fix/correo-y-alerta-repetida`): el correo de RF-5 muestra cifras en formato chileno, la hora de Chile, el nivel
+  con la etiqueta de RF-7 («ALERTA») y singular o plural; y repetir la corrida no duplica la alerta en el historial
+  (pendientes #29).
 
 ## Qué falta
 

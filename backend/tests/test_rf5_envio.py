@@ -236,7 +236,24 @@ def test_envio_exitoso_registra_notificacion(motor_memoria):
         )
 
 
-def test_rf5_contenido_demanda_conserva_cifras_formato_y_acuse(motor_memoria, monkeypatch):
+@pytest.mark.parametrize(
+    ("valores", "profesionales", "espera", "cifras"),
+    [
+        (
+            (545.0, 500.0, 590.0), 3, 4.2,
+            ["Pronóstico de consultas: 545", "Intervalo del pronóstico: 500 – 590",
+             "Dotación sugerida: 3 profesionales", "Espera media estimada: 4,2 minutos"],
+        ),
+        (  # cifras del ensayo de la demo E5 (05/12): enteras, con coma decimal y en singular
+            (235.91, 159.53, 1312.29), 1, 19.2,
+            ["Pronóstico de consultas: 236", "Intervalo del pronóstico: 160 – 1.312",
+             "Dotación sugerida: 1 profesional", "Espera media estimada: 19,2 minutos"],
+        ),
+    ],
+)
+def test_rf5_contenido_demanda_conserva_cifras_formato_y_acuse(
+    motor_memoria, monkeypatch, valores, profesionales, espera, cifras,
+):
     from sart.tareas.notificaciones import notificar_alertas
 
     def bloquear_smtp(*args, **kwargs):
@@ -249,11 +266,9 @@ def test_rf5_contenido_demanda_conserva_cifras_formato_y_acuse(motor_memoria, mo
     with Session(motor_memoria) as sesion:
         _, _, centro, _, _, _, _ = _crear_estructura(sesion)
         pronostico = _crear_pronostico(sesion, centro)
-        pronostico.valor = 545.0
-        pronostico.limite_inferior = 500.0
-        pronostico.limite_superior = 590.0
+        pronostico.valor, pronostico.limite_inferior, pronostico.limite_superior = valores
         pronostico.dotacion = DotacionSugerida(
-            profesionales=3, llegadas_hora_punta=20.0, espera_media_min=4.2,
+            profesionales=profesionales, llegadas_hora_punta=20.0, espera_media_min=espera,
             espera_con_uno_menos_min=55.0, supuestos={},
         )
         alerta = Alerta(
@@ -272,13 +287,12 @@ def test_rf5_contenido_demanda_conserva_cifras_formato_y_acuse(motor_memoria, mo
         for destino, asunto, cuerpo in correos:
             usuario = sesion.scalar(select(Usuario).where(Usuario.correo == destino))
             notificacion = sesion.scalar(select(Notificacion).where(Notificacion.usuario_id == usuario.id))
-            assert asunto == "SART: 1 alerta(s) requieren atención"
+            assert asunto == "SART: 1 alerta requiere atención"
             assert cuerpo == "\n".join([
                 f"Hola {usuario.nombre}:", "", "Se han generado las siguientes alertas en SART:", "",
-                "Tipo: demanda", "Nivel: alerta", "Emitida: 2026-10-09T10:00:00+00:00",
-                "Centro: Centro A", "Pronóstico de consultas: 545.00",
-                "Intervalo del pronóstico: 500.00 – 590.00",
-                "Dotación sugerida: 3 profesionales", "Espera media estimada: 4.2 minutos",
+                # RF-5: hora de Chile (zona_horaria), etiqueta del nivel de RF-7 y cifras en formato chileno
+                "Tipo: demanda", "Nivel: ALERTA", "Emitida: 09/10/2026 07:00",
+                "Centro: Centro A", *cifras,
                 f"Acuse de recibo: http://sart.example.test/acuse/{notificacion.token_acuse}",
                 "", "-" * 45, "",
             ])
@@ -381,10 +395,11 @@ def test_repetir_envio_no_duplica_correo_ni_incluye_datos_de_pacientes(motor_mem
 def test_reintentos_usan_parametro_yaml(motor_memoria, monkeypatch):
     import sart.tareas.notificaciones as modulo
 
+    parametros = modulo.cargar_parametros()
     monkeypatch.setattr(
         modulo,
         "cargar_parametros",
-        lambda: {"notificaciones": {"reintentos_envio": 2}},
+        lambda: {**parametros, "notificaciones": {"reintentos_envio": 2}},
     )
     intentos = []
 

@@ -74,7 +74,8 @@ def seguir_notificaciones(
 ) -> dict[str, int]:
     """Reenvía, escala y avisa de las fallidas según RB-2. Devuelve los conteos de la corrida."""
     ahora = _utc(ahora or datetime.now(UTC))
-    plazos = parametros_vigentes(sesion)["notificaciones"]
+    parametros = parametros_vigentes(sesion)
+    plazos = parametros["notificaciones"]
     reenvio_horas = float(plazos["reenvio_horas"])
     escalamiento_horas = float(plazos["escalamiento_horas"])
     intentos = int(plazos["reintentos_envio"])
@@ -116,7 +117,7 @@ def seguir_notificaciones(
                     "",
                     f"Esta alerta de SART sigue sin confirmar desde hace {reenvio_horas:g} horas:",
                     "",
-                    *_detalle_alerta(sesion, alerta),
+                    *_detalle_alerta(sesion, alerta, parametros),
                     f"Confirmar lectura: {base}/acuse/{notificacion.token_acuse}",
                     "",
                     f"Si no se confirma, a las {escalamiento_horas:g} horas se avisa al Subdirector"
