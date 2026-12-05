@@ -30,7 +30,7 @@ from sart.db.supuestos import parametros_vigentes
 from sart.dominio.acuse import paso_rb2
 from sart.dominio.roles import Rol
 from sart.dominio.valores import EstadoNotificacion
-from sart.tareas.notificaciones import Transportador, _detalle_alerta, enviar_correo_smtp
+from sart.tareas.notificaciones import Transportador, _detalle_alerta, enviar_correo_smtp, nivel_y_emision
 
 E = EstadoNotificacion
 ACCION_AVISO_FALLIDA = "avisar_fallida_administrador"
@@ -152,12 +152,14 @@ def seguir_notificaciones(
                 "",
             ]
             for _, jefatura, alerta in por_escalar:
-                lineas += [
-                    f"- {_lugar(sesion, alerta)}: {alerta.tipo.value}, nivel {alerta.nivel}, emitida el "
-                    f"{_utc(alerta.fecha_emision):%d/%m/%Y %H:%M} UTC. Jefatura: {jefatura.nombre}.",
-                ]
+                nivel, emision = nivel_y_emision(alerta, parametros)
+                lineas.append(
+                    f"- {_lugar(sesion, alerta)}: {alerta.tipo.value}, nivel {nivel}, emitida el {emision}. "
+                    f"Jefatura: {jefatura.nombre}."
+                )
             lineas += ["", f"Ver el estado de los centros: {base}/red"]
-            asunto = f"SART: {len(por_escalar)} alerta(s) sin confirmar por la jefatura"
+            cuantas = "1 alerta" if len(por_escalar) == 1 else f"{len(por_escalar)} alertas"
+            asunto = f"SART: {cuantas} sin confirmar por la jefatura"
             salio = [
                 enviar_con_reintentos(transportador, s.correo, asunto, "\n".join(lineas), intentos)
                 for s in subdirectores
