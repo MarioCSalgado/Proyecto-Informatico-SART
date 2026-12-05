@@ -226,9 +226,11 @@ def test_tc06_e2_fallida_no_se_reenvia_y_se_avisa_al_administrador_una_vez(red):
     resultado = _correr(red, 48, buzon)
 
     assert resultado["fallidas_avisadas"] == 1
-    [(destino, _, cuerpo)] = [e for e in buzon.enviados if e[0] != "sub@sart.prueba"]
+    [(destino, asunto, cuerpo)] = [e for e in buzon.enviados if e[0] != "sub@sart.prueba"]
     assert destino == "admin@sart.prueba"
-    assert "SAPU Lorenzo Arenas" in cuerpo
+    assert asunto == "SART: 1 aviso de alerta sin enviar"  # singular, sin «aviso(s)»
+    # nivel con la etiqueta de RF-7 y hora de Chile, como los demás correos (07:30 UTC = 04:30 de verano)
+    assert "- SAPU Lorenzo Arenas: demanda, nivel ALERTA, emitida el 16/11/2026 04:30 (Jefa" in cuerpo
     assert _de(red, "jefa@sart.prueba").estado is E.FALLIDA
     assert buzon.para("sub@sart.prueba") == []  # no se escala
 
