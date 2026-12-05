@@ -1,5 +1,6 @@
 
 import base64
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -82,3 +83,71 @@ def test_rechaza_formato_desconocido(tmp_path, clave):
 
     with pytest.raises(externo.ErrorRespaldoExterno):
         externo.descifrar_archivo(cifrado, recuperado)
+
+
+class ClienteR2Simulado:
+    def __init__(self, objetos):
+        self.objetos = objetos
+        self.eliminados = []
+
+    def get_paginator(self, operacion):
+        assert operacion == "list_objects_v2"
+        return self
+
+    def paginate(self, **kwargs):
+        return [{"Contents": self.objetos}]
+
+    def delete_object(self, **kwargs):
+        self.eliminados.append(kwargs["Key"])
+
+
+def test_retencion_remota_conserva_los_mas_recientes(monkeypatch):
+    objetos = [
+        {
+            "Key": f"sart/respaldos/respaldo_{dia:02d}.dump.enc",
+            "LastModified": datetime(2026, 12, dia, tzinfo=UTC),
+        }
+        for dia in range(1, 18)
+    ]
+    cliente = ClienteR2Simulado(objetos)
+
+    monkeypatch.setattr(
+        externo,
+        "_cliente_r2",
+        lambda: (cliente, "sart-respaldos"),
+    )
+
+    eliminados = externo.podar_respaldos_remotos(conservar=14)
+
+    assert len(eliminados) == 3
+    assert len(cliente.eliminados) == 3
+    assert all("respaldo_01" in clave or
+               "respaldo_02" in clave or
+               "respaldo_03" in clave
+               for clave in eliminados)
+
+
+def test_retencion_remota_no_elimina_si_hay_menos_respaldos(monkeypatch):
+    objetos = [
+        {
+            "Key": "sart/respaldos/respaldo_01.dump.enc",
+            "LastModified": datetime(2026, 12, 1, tzinfo=UTC),
+        }
+    ]
+    cliente = ClienteR2Simulado(objetos)
+
+    monkeypatch.setattr(
+        externo,
+        "_cliente_r2",
+        lambda: (cliente, "sart-respaldos"),
+    )
+
+    eliminados = externo.podar_respaldos_remotos(conservar=14)
+
+    assert eliminados == []
+    assert cliente.eliminados == []
+
+
+def test_retencion_remota_rechaza_cero_respaldos():
+    with pytest.raises(ValueError, match="al menos un respaldo"):
+        externo.podar_respaldos_remotos(conservar=0)

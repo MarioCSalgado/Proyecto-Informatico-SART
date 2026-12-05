@@ -20,10 +20,11 @@ from pathlib import Path
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from sart.configuracion import RAIZ_REPOSITORIO
+from sart.configuracion import RAIZ_REPOSITORIO, obtener_configuracion
 from sart.db.sesion import SinBaseDeDatos, crear_motor, url_base_de_datos
 from sart.parametros import ErrorParametros, cargar_parametros
 from sart.tareas.corridas import registrar_corrida
+from sart.tareas.notificaciones import enviar_correo_smtp
 from sart.tareas.respaldo import ErrorRespaldo, crear_respaldo, podar_respaldos, respaldos, restaurar_respaldo
 from sart.tareas.respaldo_externo import (
     ErrorRespaldoExterno,
@@ -99,39 +100,90 @@ def _carpeta() -> Path:
     return RAIZ_REPOSITORIO / cargar_parametros()["respaldo"]["carpeta"]
 
 
+def _notificar_fallo_respaldo(etapa: str, error: Exception) -> None:
+    """Avisa por correo si falla el proceso de respaldo, sin ocultar el error original."""
+    try:
+        destinatario = obtener_configuracion().respaldo_alerta_email
+
+        if not destinatario:
+            print(
+                "No se envió aviso de respaldo: falta configurar "
+                "RESPALDO_ALERTA_EMAIL en .env.",
+                file=sys.stderr,
+            )
+            return
+
+        cuerpo = (
+            "El proceso de respaldo diario de SART no se completó.\n\n"
+            f"Etapa: {etapa}\n"
+            f"Error: {type(error).__name__}: {str(error)[:1000]}\n\n"
+            "Se requiere revisar el proceso y verificar que exista "
+            "una copia de respaldo válida."
+        )
+
+        enviar_correo_smtp(
+            destinatario,
+            "SART: fallo en respaldo diario",
+            cuerpo,
+        )
+
+        print("Aviso de fallo de respaldo enviado por correo.")
+
+    except Exception as error_correo:
+        print(
+            "No se pudo enviar el aviso de fallo de respaldo: "
+            f"{type(error_correo).__name__}: {error_correo}",
+            file=sys.stderr,
+        )
 
 def _crear() -> int:
-    parametros = cargar_parametros()["respaldo"]
-    motor = crear_motor()
+    etapa = "cargar parámetros del respaldo"
+    motor = None
 
     try:
-        with Session(motor) as sesion, registrar_corrida(sesion, "respaldo") as corrida:
-            archivo = crear_respaldo(
-                url_base_de_datos(),
-                _carpeta(),
-                parametros["tablas_sin_datos"],
-            )
+        parametros = cargar_parametros()["respaldo"]
 
-            # Primero se verifica la copia externa. Si falla, no se poda ninguna copia local.
-            objeto_remoto = subir_respaldo(archivo)
+        etapa = "conectar con la base de datos"
+        motor = crear_motor()
 
-            # La retención remota ocurre después de confirmar la nueva copia.
-            borrados_remotos = podar_respaldos_remotos(
-                int(parametros["conservar"])
-            )
+        try:
+            etapa = "abrir sesión de respaldo"
 
-            # Solo después de completar el flujo externo se poda el almacenamiento local.
-            borrados_locales = podar_respaldos(
-                _carpeta(),
-                int(parametros["conservar"]),
-            )
+            with Session(motor) as sesion, registrar_corrida(
+                sesion, "respaldo"
+            ) as corrida:
+                etapa = "crear respaldo local"
 
-            corrida.mensaje = (
-                f"local={archivo.name}; remoto={objeto_remoto}"
-            )
+                archivo = crear_respaldo(
+                    url_base_de_datos(),
+                    _carpeta(),
+                    parametros["tablas_sin_datos"],
+                )
 
-    finally:
-        motor.dispose()
+                etapa = "cifrar, transferir y verificar respaldo en R2"
+                objeto_remoto = subir_respaldo(archivo)
+
+                etapa = "aplicar retención de respaldos remotos"
+                borrados_remotos = podar_respaldos_remotos(
+                    int(parametros["conservar"])
+                )
+
+                etapa = "aplicar retención de respaldos locales"
+                borrados_locales = podar_respaldos(
+                    _carpeta(),
+                    int(parametros["conservar"]),
+                )
+
+                corrida.mensaje = (
+                    f"local={archivo.name}; remoto={objeto_remoto}"
+                )
+
+        finally:
+            motor.dispose()
+
+    except Exception as error:
+        _notificar_fallo_respaldo(etapa, error)
+        raise
 
     print(
         f"Respaldo local creado: {archivo} "
