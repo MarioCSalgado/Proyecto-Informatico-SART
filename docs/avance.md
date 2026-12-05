@@ -324,6 +324,10 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 - TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
   solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
+- 05/12, licencias de las fuentes (`docs/licencias_fuentes.md`, para el capítulo de ética): DEIS urgencias
+  CC BY-NC, establecimientos CC0, SINCA sin licencia publicada (datos preliminares), Open-Meteo CC BY 4.0 con la
+  API gratuita solo no comercial, OpenStreetMap ODbL. Se agregó Copernicus a las citas del CSV y del boletín, un
+  pie con las fuentes y sus licencias en todas las pantallas, y el mapa sigue la política de teselas de OSM.
 
 ## Qué falta
 
