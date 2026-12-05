@@ -27,7 +27,15 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from sart.db.auditoria import registrar_auditoria
-from sart.db.modelos import Alerta, CentroSalud, CicloAnualUmbrales, DotacionSugerida, Pronostico, SemanaCarga
+from sart.db.modelos import (
+    Alerta,
+    CentroSalud,
+    CicloAnualUmbrales,
+    DotacionSugerida,
+    Notificacion,
+    Pronostico,
+    SemanaCarga,
+)
 from sart.db.supuestos import parametros_vigentes
 from sart.db.umbrales import umbral_vigente
 from sart.dominio.alerta_demanda import (
@@ -45,7 +53,7 @@ from sart.dominio.pronostico_semanal import (
     version_modelo,
 )
 from sart.dominio.semanas import inicio_semana, semana_epidemiologica
-from sart.dominio.valores import NIVELES_DEMANDA, EstadoCicloUmbral, TipoAlerta
+from sart.dominio.valores import NIVELES_DEMANDA, EstadoCicloUmbral, EstadoNotificacion, TipoAlerta
 from sart.tareas.corridas import registrar_corrida
 from sart.tareas.panel import panel_desde_la_base
 from sart.tareas.semanas_y_umbrales import marcar_semanas
@@ -233,6 +241,7 @@ def _correr(
         .where(Pronostico.anio == anio, Pronostico.semana == semana, Pronostico.vigente.is_(True))
         .values(vigente=False)
     )
+    emitidas = _alertas_de_la_semana(sesion, anio, semana)
     k = float(parametros["regla_alerta"]["k_margen"])
     version = version_modelo(modelo["especificacion"], str(modelo["version"]))
     emision = emision or datetime.now(UTC)
@@ -277,41 +286,75 @@ def _correr(
         resumen.pronosticos += 1
 
         if pronostico.nivel in NIVELES_DEMANDA and not resumen.desactualizado:
-            _emitir_alerta(sesion, pronostico, umbral, emision)
-            resumen.alertas += 1
+            previa, informada = emitidas.get((centro.id, pronostico.nivel), (None, False))
+            if not informada:  # una ya informada queda como se envió (#29, pendientes #39)
+                _emitir_alerta(sesion, pronostico, umbral, emision, previa)
+                resumen.alertas += 1
 
     sesion.commit()
     return resumen
 
 
-def _emitir_alerta(sesion: Session, pronostico: Pronostico, umbral, emision: datetime) -> Alerta:
-    alerta = Alerta(
-        tipo=TipoAlerta.DEMANDA,
+def _alertas_de_la_semana(
+    sesion: Session, anio: int, semana: int
+) -> dict[tuple[int, str], tuple[Alerta, bool]]:
+    """{(centro, nivel): (alerta, ya informada)} de las alertas de demanda de esa semana (#29, 05/12).
+
+    Informada = con alguna notificación que no falló, como en ``sart.db.alertas`` (RF-5 E1)."""
+    informadas = select(Notificacion.alerta_id).where(Notificacion.estado != EstadoNotificacion.FALLIDA)
+    filas = sesion.execute(
+        select(Alerta, Alerta.id.in_(informadas))
+        .join(Pronostico, Alerta.pronostico_id == Pronostico.id)
+        .where(Alerta.tipo == TipoAlerta.DEMANDA, Pronostico.anio == anio, Pronostico.semana == semana)
+        .order_by(Alerta.id)
+    ).all()
+    salida: dict[tuple[int, str], tuple[Alerta, bool]] = {}
+    for alerta, informada in filas:
+        _, antes = salida.get((alerta.centro_id, alerta.nivel), (None, False))
+        salida[(alerta.centro_id, alerta.nivel)] = (alerta, antes or informada)
+    return salida
+
+
+def _emitir_alerta(
+    sesion: Session, pronostico: Pronostico, umbral, emision: datetime, previa: Alerta | None = None
+) -> Alerta:
+    """RF-3 paso 4. Si la corrida se repite y ya hay una alerta de ese centro, semana y nivel que no se pudo
+    informar (``previa``), no se crea otra (#29, 05/12): esa alerta pasa al pronóstico nuevo y conserva su
+    emisión y sus notificaciones fallidas, que RF-5 reintenta."""
+    mensaje = mensaje_alerta_demanda(
         nivel=pronostico.nivel,
-        fecha_emision=emision,
-        centro_id=pronostico.centro_id,
-        pronostico_id=pronostico.id,
-        mensaje=mensaje_alerta_demanda(
-            nivel=pronostico.nivel,
-            anio=pronostico.anio,
-            semana=pronostico.semana,
-            pronostico=pronostico.valor,
-            limite_inferior=pronostico.limite_inferior,
-            limite_superior=pronostico.limite_superior,
-            umbral_atencion=umbral.umbral_atencion,
-            umbral_alerta=umbral.umbral_alerta,
-            k=pronostico.k_margen,
-            valor_con_margen=pronostico.valor_con_margen,
-        ),
+        anio=pronostico.anio,
+        semana=pronostico.semana,
+        pronostico=pronostico.valor,
+        limite_inferior=pronostico.limite_inferior,
+        limite_superior=pronostico.limite_superior,
+        umbral_atencion=umbral.umbral_atencion,
+        umbral_alerta=umbral.umbral_alerta,
+        k=pronostico.k_margen,
+        valor_con_margen=pronostico.valor_con_margen,
     )
-    sesion.add(alerta)
+    anterior = None
+    if previa is None:
+        alerta = Alerta(
+            tipo=TipoAlerta.DEMANDA,
+            nivel=pronostico.nivel,
+            fecha_emision=emision,
+            centro_id=pronostico.centro_id,
+            pronostico_id=pronostico.id,
+            mensaje=mensaje,
+        )
+        sesion.add(alerta)
+    else:
+        alerta, anterior = previa, {"pronostico_id": previa.pronostico_id}
+        alerta.pronostico_id, alerta.mensaje = pronostico.id, mensaje
     sesion.flush()
     registrar_auditoria(
         sesion,
         autor=None,
-        accion="emision_alerta",
+        accion="emision_alerta" if previa is None else "actualizacion_alerta",
         entidad="alerta",
         entidad_id=alerta.id,
+        anterior=anterior,
         nuevo={
             "tipo": "demanda",
             "centro_id": pronostico.centro_id,
