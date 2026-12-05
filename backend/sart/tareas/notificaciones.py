@@ -56,20 +56,26 @@ def enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str) -> None:
         servidor.send_message(mensaje)
 
 
-def _detalle_alerta(sesion: Session, alerta: Alerta, parametros: dict) -> list[str]:
-    """Construye el detalle del correo sin recalcular pronósticos ni dotaciones. Cifras en formato chileno y
-    hora de ``zona_horaria``: es lo que lee la jefatura."""
+def nivel_y_emision(alerta: Alerta, parametros: dict) -> tuple[str, str]:
+    """El nivel con la etiqueta de RF-7 (RNF-U-1) y la hora de emisión en ``zona_horaria``."""
     if alerta.tipo == TipoAlerta.DEMANDA:
-        nivel = ETIQUETAS_NIVEL[alerta.nivel]  # las mismas etiquetas de RF-7 (RNF-U-1)
+        nivel = ETIQUETAS_NIVEL[alerta.nivel]
     else:
         nivel = {n.clave: n.nombre for n in niveles_mp25(parametros["mp25_niveles"])}[alerta.nivel]
     emision = alerta.fecha_emision
     if emision.tzinfo is None:  # SQLite (pruebas) devuelve la hora sin zona; se guarda en UTC
         emision = emision.replace(tzinfo=UTC)
+    return nivel, f"{emision.astimezone(ZoneInfo(parametros['zona_horaria'])):%d/%m/%Y %H:%M}"
+
+
+def _detalle_alerta(sesion: Session, alerta: Alerta, parametros: dict) -> list[str]:
+    """Construye el detalle del correo sin recalcular pronósticos ni dotaciones. Cifras en formato chileno y
+    hora de ``zona_horaria``: es lo que lee la jefatura."""
+    nivel, emision = nivel_y_emision(alerta, parametros)
     lineas = [
         f"Tipo: {alerta.tipo.value}",
         f"Nivel: {nivel}",
-        f"Emitida: {emision.astimezone(ZoneInfo(parametros['zona_horaria'])):%d/%m/%Y %H:%M}",
+        f"Emitida: {emision}",
     ]
 
     if alerta.tipo == TipoAlerta.DEMANDA:

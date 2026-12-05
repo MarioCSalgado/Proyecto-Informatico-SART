@@ -168,8 +168,11 @@ def test_tc06_gherkin_escalamiento_sin_confirmacion(red):
 
     assert resultado["escaladas"] == 1
     [(_, asunto, cuerpo)] = buzon.para("sub@sart.prueba")
-    assert "sin confirmar" in asunto.lower()
+    assert asunto == "SART: 1 alerta sin confirmar por la jefatura"  # singular (demo E5)
     assert "SAPU Lorenzo Arenas" in cuerpo
+    # nivel con la etiqueta de RF-7 y hora de Chile, como el correo de RF-5 (07:30 UTC = 04:30 de verano)
+    assert "demanda, nivel ALERTA, emitida el 16/11/2026 04:30. Jefatura: Jefa Lorenzo Arenas." in cuerpo
+    assert "UTC" not in cuerpo
     jefa = _de(red, "jefa@sart.prueba")
     assert jefa.estado is E.ESCALADA
     assert jefa.fecha_escalamiento.replace(tzinfo=UTC) == ENVIO + timedelta(hours=48)

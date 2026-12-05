@@ -95,7 +95,8 @@ class ResumenSemanal:
         )
         lineas = [
             f"Pronóstico de la SE {self.semana} de {self.anio} (fecha de corte: SE {semana_corte} de "
-            f"{anio_corte}): {self.pronosticos} centros ({niveles}); {self.alertas} alertas emitidas."
+            f"{anio_corte}): {self.pronosticos} centros ({niveles}); {self.alertas} "
+            f"{'alerta emitida' if self.alertas == 1 else 'alertas emitidas'}."
         ]
         if self.desactualizado:
             lineas.append(
