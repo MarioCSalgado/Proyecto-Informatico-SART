@@ -329,6 +329,10 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   `fix/correo-y-alerta-repetida`): el correo de RF-5 muestra cifras en formato chileno, la hora de Chile, el nivel
   con la etiqueta de RF-7 («ALERTA») y singular o plural; y repetir la corrida no duplica la alerta en el historial
   (pendientes #29).
+  En el ensayo en el navegador, «Mi centro» decía «Pronóstico desactualizado» justo después de la alerta (la
+  corrida simulaba el lunes y la web usaba el día real): `SART_FECHA_DEMO` fija el mismo «hoy» para la web y la
+  corrida, solo en local (como el código MFA de desarrollo) y avisado en `/salud`. El texto de la alerta ya no
+  dice «percentil 90» cuando el umbral lo fijó el administrador (RF-9).
 
 ## Qué falta
 

@@ -26,6 +26,7 @@ import pandas as pd
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from sart.configuracion import fecha_demo, obtener_configuracion
 from sart.db.auditoria import registrar_auditoria
 from sart.db.modelos import (
     Alerta,
@@ -53,7 +54,13 @@ from sart.dominio.pronostico_semanal import (
     version_modelo,
 )
 from sart.dominio.semanas import inicio_semana, semana_epidemiologica
-from sart.dominio.valores import NIVELES_DEMANDA, EstadoCicloUmbral, EstadoNotificacion, TipoAlerta
+from sart.dominio.valores import (
+    NIVELES_DEMANDA,
+    EstadoCicloUmbral,
+    EstadoNotificacion,
+    OrigenUmbral,
+    TipoAlerta,
+)
 from sart.tareas.corridas import registrar_corrida
 from sart.tareas.panel import panel_desde_la_base
 from sart.tareas.semanas_y_umbrales import marcar_semanas
@@ -148,7 +155,7 @@ def _resumen_dotacion(d: DotacionSugerida | None) -> dict[str, Any] | None:
 
 
 def _hoy(parametros: dict[str, Any]) -> date:
-    return pd.Timestamp.now(tz=parametros["zona_horaria"]).date()
+    return fecha_demo(obtener_configuracion()) or pd.Timestamp.now(tz=parametros["zona_horaria"]).date()
 
 
 def correr_semanal(
@@ -332,6 +339,7 @@ def _emitir_alerta(
         umbral_alerta=umbral.umbral_alerta,
         k=pronostico.k_margen,
         valor_con_margen=pronostico.valor_con_margen,
+        umbral_manual=umbral.origen == OrigenUmbral.MANUAL,
     )
     anterior = None
     if previa is None:

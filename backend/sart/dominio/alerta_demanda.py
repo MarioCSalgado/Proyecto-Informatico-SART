@@ -104,9 +104,12 @@ def mensaje_alerta_demanda(
     umbral_alerta: float,
     k: float,
     valor_con_margen: float,
+    umbral_manual: bool = False,
 ) -> str:
     """Texto fijo de la alerta (§5.1: mensaje obligatorio). No lo redacta el LLM (RF-8): solo cifras
-    agregadas."""
+    agregadas. Un umbral corregido por el administrador (RF-9) no es un percentil de RB-3: se dice así."""
+    origen_alerta = "fijado por el administrador" if umbral_manual else "percentil 90"
+    origen_atencion = "fijado por el administrador" if umbral_manual else "percentil 75"
     base = (
         f"Nivel {ETIQUETAS_NIVEL[nivel]} para la SE {semana} de {anio}: se pronostican {cifra(pronostico)} "
         f"consultas respiratorias (intervalo de 90 %: {cifra(limite_inferior)} a {cifra(limite_superior)})."
@@ -114,6 +117,6 @@ def mensaje_alerta_demanda(
     if nivel == "alerta":
         return (
             f"{base} Con el margen de seguridad (k = {cifra(k, 1)}) son {cifra(valor_con_margen)}, "
-            f"sobre el umbral de alerta de {cifra(umbral_alerta)} (percentil 90)."
+            f"sobre el umbral de alerta de {cifra(umbral_alerta)} ({origen_alerta})."
         )
-    return f"{base} Supera el umbral de atención de {cifra(umbral_atencion)} (percentil 75)."
+    return f"{base} Supera el umbral de atención de {cifra(umbral_atencion)} ({origen_atencion})."
