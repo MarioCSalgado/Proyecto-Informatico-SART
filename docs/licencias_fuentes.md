@@ -15,8 +15,18 @@ de fuentes de datos» de la especificación (`docs/especificacion/05_datos.md`).
 | Open-Meteo, API de calidad del aire (CAMS, Copernicus) | Pronóstico de MP2,5 guardado para medir TC-12 (no se muestra ni alerta; RF-4 usa SINCA) | CC BY 4.0, API gratuita solo no comercial | No en la API gratuita | «Atribución clara a CAMS y referencia a Open-Meteo» | Hoy no se publica a usuarios; si RF-4 llegara a usarlo, citar a CAMS |
 | OpenStreetMap (mapa base de RF-12) | Teselas del mapa de la red | Datos: Open Database License (ODbL). Teselas: política de uso de la OSMF | Sí (los datos); las teselas, sin garantía y con límites de uso | «© OpenStreetMap contributors» visible con enlace a la licencia; enviar Referer; no descarga masiva ni uso sin conexión | El mapa muestra «© OpenStreetMap contributors» con enlace a `/copyright` y pide las teselas a `tile.openstreetmap.org`; nginx envía el Referer (#25); el pie nombra la ODbL |
 
-Software reutilizado: el frontend parte de ing-software2 (MIT, aviso en `web/LICENSE-ing-software2`); las
-dependencias principales son MIT (FastAPI, React, SQLAlchemy) y BSD-3 (statsmodels, NumPy, pandas, SciPy).
+## Software y servicios
+
+| Componente | Licencia o condición | Qué implica para SART |
+|---|---|---|
+| ing-software2 (base del frontend) | MIT | Conservar el aviso: `web/LICENSE-ing-software2` |
+| FastAPI, React, SQLAlchemy, MUI, axios | MIT | Conservar los avisos de licencia |
+| statsmodels, NumPy, pandas, SciPy | BSD-3 | Conservar los avisos de licencia |
+| Leaflet 1.9 (mapa) | BSD-2 | Conservar el aviso |
+| react-leaflet 5.0 (mapa en React) | **Hippocratic License 2.1** | No es una licencia de código abierto estándar: permite el uso siempre que respete los derechos humanos (Declaración Universal de la ONU y Pacto Global) y exige entregar la licencia a quien reciba una copia. SART la cumple (salud pública, sin datos de pacientes); declararla en el informe |
+| Claude Haiku (API de Anthropic) para el boletín, RF-8 | Servicio pagado, bajo los términos comerciales de Anthropic | Solo recibe cifras agregadas, nunca nombres ni correos (TC-18); sin clave, sale la plantilla |
+
+Revisado en `web/node_modules/*/package.json` y `LICENSE` el 05/12/2026.
 
 ## Conclusiones para el informe
 
