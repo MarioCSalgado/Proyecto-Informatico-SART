@@ -301,6 +301,25 @@ asociado al revisar. La primera amplía los puntos Open-Meteo y ajusta la selecc
 segunda revisa el período evaluable y documenta una propuesta de muestra mínima. No se incorporaron.
 Coordinar su integración y repetir la regresión conjunta antes de declarar RF-4 validado en producción.
 
+### Respaldo externo de la base de datos · RNF-D-2 / TC-14 (06/12/2026) 
+
+Se implementó un mecanismo de respaldo externo utilizando Cloudflare R2, independiente del proveedor de PostgreSQL. Los respaldos se generan diariamente a las 04:30 (America/Santiago), se cifran mediante AES-256-GCM y se transfieren al almacenamiento remoto.
+
+Durante la subida se comprueba que el tamaño del objeto remoto coincida con el archivo cifrado y que el metadato SHA-256 almacenado coincida con el hash calculado localmente. Esta comprobación del metadato no constituye una verificación independiente del contenido almacenado. Durante la descarga se calcula nuevamente el SHA-256 del archivo recibido y se compara con el metadato remoto. Además, AES-256-GCM permite verificar la autenticidad e integridad del contenido durante el descifrado.
+
+Se configuró una política de conservación de 14 respaldos, tanto locales como remotos. También se implementaron avisos ante fallos del proceso.
+
+La recuperación se probó en una base de datos aislada (`sart_restore_test`), utilizando un respaldo descargado desde R2. La prueba incluyó verificación, descifrado, restauración PostgreSQL y recarga de datos sintéticos.
+
+**Resultado de la prueba:** 89,39 segundos de recuperación total:
+- Descarga, verificación y descifrado: 1,72 s.
+- Restauración PostgreSQL: 1,53 s.
+- Recarga de datos sintéticos: 86,11 s.
+
+La prueba se completó dentro del objetivo de dos horas. Este resultado corresponde al alcance probado y no representa todavía una recuperación integral de todos los servicios de producción.
+
+La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior al límite de 24 horas. El horario diario quedó configurado en 04:30; la observación realizada no constituye por sí sola una demostración de cumplimiento continuo del RPO.
+
 ### Cifras verificadas
 
 - 17/11, todo integrado, con PostgreSQL y `datos/`: backend **507 pruebas pasan y 4 se saltan** (Mailpit y las

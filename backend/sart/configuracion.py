@@ -39,6 +39,18 @@ class Configuracion(BaseSettings):
     # codigo_mfa_desarrollo(). Nunca definirlo en producción.
     mfa_codigo_desarrollo: str | None = None
 
+    # Almacenamiento externo de respaldos (RNF-D-2).
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: str | None = None
+    r2_endpoint_url: str | None = None
+    r2_bucket_name: str | None = None
+
+    # Clave AES-256 en Base64. Debe mantenerse fuera de R2 y del repositorio.
+    respaldo_encryption_key: str | None = None
+
+    # Destinatario de los avisos de fallos de respaldo.
+    respaldo_alerta_email: str | None = None
+
 
 def codigo_mfa_desarrollo(configuracion: Configuracion) -> str | None:
     """El código MFA fijo de desarrollo, o ``None`` si no rige (RNF-S-1, pendientes #49).
