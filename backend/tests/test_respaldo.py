@@ -1,9 +1,11 @@
 """Respaldo diario de la base: nombre, retención y herramienta (RNF-D-2). La restauración es TC-14."""
 
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 
+from sart import respaldo as respaldo_cli
 from sart.tareas import respaldo
 from sart.tareas.respaldo import ErrorRespaldo, comando, nombre_respaldo, podar_respaldos
 
@@ -54,3 +56,95 @@ def test_sin_ninguna_herramienta_da_error_claro(monkeypatch):
 
     with pytest.raises(ErrorRespaldo, match="pg_dump"):
         comando("pg_dump", URL)
+
+def test_notifica_fallo_de_respaldo(monkeypatch):
+    correos = []
+
+    monkeypatch.setattr(
+        respaldo_cli,
+        "obtener_configuracion",
+        lambda: SimpleNamespace(
+            respaldo_alerta_email="administrador@test.cl"
+        ),
+    )
+
+    monkeypatch.setattr(
+        respaldo_cli,
+        "enviar_correo_smtp",
+        lambda destinatario, asunto, cuerpo: correos.append(
+            (destinatario, asunto, cuerpo)
+        ),
+    )
+
+    error = RuntimeError("R2 no está disponible")
+
+    respaldo_cli._notificar_fallo_respaldo(
+        "transferir respaldo a R2",
+        error,
+    )
+
+    assert len(correos) == 1
+
+    destinatario, asunto, cuerpo = correos[0]
+
+    assert destinatario == "administrador@test.cl"
+    assert asunto == "SART: fallo en respaldo diario"
+    assert "transferir respaldo a R2" in cuerpo
+    assert "R2 no está disponible" in cuerpo
+
+
+def test_no_notifica_si_no_hay_destinatario(monkeypatch, capsys):
+    monkeypatch.setattr(
+        respaldo_cli,
+        "obtener_configuracion",
+        lambda: SimpleNamespace(respaldo_alerta_email=None),
+    )
+
+    def correo_no_debe_enviarse(*args, **kwargs):
+        pytest.fail("No debería intentar enviar un correo.")
+
+    monkeypatch.setattr(
+        respaldo_cli,
+        "enviar_correo_smtp",
+        correo_no_debe_enviarse,
+    )
+
+    respaldo_cli._notificar_fallo_respaldo(
+        "crear respaldo local",
+        RuntimeError("Error de prueba"),
+    )
+
+    salida = capsys.readouterr()
+
+    assert "RESPALDO_ALERTA_EMAIL" in salida.err
+
+
+def test_fallo_smtp_no_oculta_error_de_respaldo(monkeypatch, capsys):
+    monkeypatch.setattr(
+        respaldo_cli,
+        "obtener_configuracion",
+        lambda: SimpleNamespace(
+            respaldo_alerta_email="administrador@test.cl"
+        ),
+    )
+
+    def correo_fallido(*args, **kwargs):
+        raise ConnectionError("SMTP no disponible")
+
+    monkeypatch.setattr(
+        respaldo_cli,
+        "enviar_correo_smtp",
+        correo_fallido,
+    )
+
+    error_original = RuntimeError("Falló la transferencia a R2")
+
+    # La función de notificación no debe propagar el error SMTP.
+    respaldo_cli._notificar_fallo_respaldo(
+        "transferir respaldo a R2",
+        error_original,
+    )
+
+    salida = capsys.readouterr()
+
+    assert "SMTP no disponible" in salida.err

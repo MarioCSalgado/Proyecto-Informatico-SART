@@ -86,7 +86,7 @@ def debe_notificarse(nivel: NivelDemanda, ya_notificado: NivelDemanda | None) ->
     return ya_notificado is None or ORDEN_NIVELES[nivel] > ORDEN_NIVELES[ya_notificado]
 
 
-def _cifra(valor: float, decimales: int = 0) -> str:
+def cifra(valor: float, decimales: int = 0) -> str:
     """Número en formato chileno: punto de miles y coma decimal."""
     texto = f"{valor:,.{decimales}f}"
     return texto.replace(",", "\0").replace(".", ",").replace("\0", ".")
@@ -104,16 +104,19 @@ def mensaje_alerta_demanda(
     umbral_alerta: float,
     k: float,
     valor_con_margen: float,
+    umbral_manual: bool = False,
 ) -> str:
     """Texto fijo de la alerta (§5.1: mensaje obligatorio). No lo redacta el LLM (RF-8): solo cifras
-    agregadas."""
+    agregadas. Un umbral corregido por el administrador (RF-9) no es un percentil de RB-3: se dice así."""
+    origen_alerta = "fijado por el administrador" if umbral_manual else "percentil 90"
+    origen_atencion = "fijado por el administrador" if umbral_manual else "percentil 75"
     base = (
-        f"Nivel {ETIQUETAS_NIVEL[nivel]} para la SE {semana} de {anio}: se pronostican {_cifra(pronostico)} "
-        f"consultas respiratorias (intervalo de 90 %: {_cifra(limite_inferior)} a {_cifra(limite_superior)})."
+        f"Nivel {ETIQUETAS_NIVEL[nivel]} para la SE {semana} de {anio}: se pronostican {cifra(pronostico)} "
+        f"consultas respiratorias (intervalo de 90 %: {cifra(limite_inferior)} a {cifra(limite_superior)})."
     )
     if nivel == "alerta":
         return (
-            f"{base} Con el margen de seguridad (k = {_cifra(k, 1)}) son {_cifra(valor_con_margen)}, "
-            f"sobre el umbral de alerta de {_cifra(umbral_alerta)} (percentil 90)."
+            f"{base} Con el margen de seguridad (k = {cifra(k, 1)}) son {cifra(valor_con_margen)}, "
+            f"sobre el umbral de alerta de {cifra(umbral_alerta)} ({origen_alerta})."
         )
-    return f"{base} Supera el umbral de atención de {_cifra(umbral_atencion)} (percentil 75)."
+    return f"{base} Supera el umbral de atención de {cifra(umbral_atencion)} ({origen_atencion})."
