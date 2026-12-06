@@ -86,4 +86,43 @@ def test_sin_campos_de_pacientes():
         "id", "nombre", "correo", "rol", "hash_contrasena", "creado_en", "actualizado_en",
         # MFA de administradores (RNF-S-1)
         "mfa_secreto", "mfa_activado_en", "mfa_ultimo_paso", "mfa_intentos_fallidos", "mfa_bloqueado_hasta",
+        # Suspensión de la cuenta (RF-9, pendientes #18): solo la fecha, sin motivo
+        "suspendida_en",
     }
+
+def test_rf9_cuenta_nueva_queda_activa(sesion):
+    """RF-9 (pendientes #18): toda cuenta nace activa, sin fecha de suspensión."""
+    sesion.add(_usuario())
+    sesion.commit()
+
+    usuario = sesion.scalars(select(Usuario)).one()
+    assert usuario.suspendida_en is None
+    assert usuario.activa is True
+
+
+def test_rf9_cuenta_suspendida_conserva_sus_datos(sesion):
+    """RF-9 (pendientes #18): suspender no borra la cuenta, su rol ni su aceptación; solo deja la fecha."""
+    usuario = _usuario()
+    usuario.aceptaciones.append(AceptacionFinalidad(version_texto="2026-1", aceptada_en=datetime.now(UTC)))
+    sesion.add(usuario)
+    sesion.commit()
+
+    usuario.suspendida_en = datetime(2026, 12, 6, 12, tzinfo=UTC)
+    sesion.commit()
+
+    guardado = sesion.scalars(select(Usuario)).one()
+    assert guardado.activa is False
+    assert guardado.suspendida_en is not None
+    assert guardado.rol is Rol.JEFATURA
+    assert [a.version_texto for a in guardado.aceptaciones] == ["2026-1"]
+
+
+def test_rf9_activa_sirve_como_condicion_en_las_consultas(sesion):
+    """Pendientes #18: ``Usuario.activa`` filtra en SQL; así todas las consultas usan la misma condición."""
+    activa, suspendida = _usuario("activa@demo.sart"), _usuario("suspendida@demo.sart")
+    suspendida.suspendida_en = datetime.now(UTC)
+    sesion.add_all([activa, suspendida])
+    sesion.commit()
+
+    assert sesion.scalars(select(Usuario.correo).where(Usuario.activa)).all() == ["activa@demo.sart"]
+    assert sesion.scalars(select(Usuario.correo).where(~Usuario.activa)).all() == ["suspendida@demo.sart"]

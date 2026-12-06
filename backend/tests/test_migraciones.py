@@ -12,7 +12,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -147,3 +147,27 @@ def test_downgrade_deja_la_base_vacia(url_base_temporal):
         motor.dispose()
 
     assert tablas <= {"alembic_version"}
+
+def test_0010_las_cuentas_existentes_quedan_activas(url_base_temporal):
+    """RF-9 (pendientes #18): la 0010 agrega la suspensión sin suspender a nadie; el downgrade la quita."""
+    config = _config(url_base_temporal)
+    command.upgrade(config, "0009")
+    motor = create_engine(url_base_temporal)
+    try:
+        with motor.begin() as conexion:
+            conexion.execute(
+                text(
+                    "INSERT INTO usuario (nombre, correo, rol, hash_contrasena) "
+                    "VALUES ('Cuenta previa', 'previa@demo.sart', 'jefatura', '$argon2id$falso')"
+                )
+            )
+        command.upgrade(config, "0010")
+        with motor.connect() as conexion:
+            assert conexion.execute(text("SELECT suspendida_en FROM usuario")).scalar_one() is None
+
+        command.downgrade(config, "0009")
+        with motor.connect() as conexion:
+            columnas = {c["name"] for c in inspect(conexion).get_columns("usuario")}
+        assert "suspendida_en" not in columnas
+    finally:
+        motor.dispose()
