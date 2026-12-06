@@ -26,6 +26,9 @@ RUTAS = [
     ("post", "/administracion/usuarios"),
     ("put", "/administracion/usuarios/1/centros"),
     ("delete", "/administracion/usuarios/1"),
+    ("get", "/administracion/usuarios/1/aviso-suspension"),
+    ("post", "/administracion/usuarios/1/suspension"),
+    ("delete", "/administracion/usuarios/1/suspension"),
 ]
 
 
@@ -176,3 +179,83 @@ def test_rf16_e2_el_administrador_no_se_da_de_baja_a_si_mismo(admin):
     id_admin = admin.get("/administracion/usuarios").json()[0]["id"]
 
     assert admin.delete(f"/administracion/usuarios/{id_admin}").status_code == 409
+
+# ---------------------------------------------------------------------------
+# RF-9: suspensión y reactivación (pendientes #67 y #70)
+# ---------------------------------------------------------------------------
+def _cuenta(cliente, cuenta_id):
+    return next(c for c in cliente.get("/administracion/usuarios").json() if c["id"] == cuenta_id)
+
+
+def test_rf9_la_lista_muestra_el_estado_de_cada_cuenta(admin):
+    id_ana = admin.post("/administracion/usuarios", json=_alta()).json()["id"]
+
+    cuenta = _cuenta(admin, id_ana)
+
+    assert cuenta["estado"] == "activa" and cuenta["suspendida_en"] is None
+
+
+def test_rf9_suspender_y_reactivar_por_la_api(admin, motor_memoria):
+    id_ana = admin.post("/administracion/usuarios", json=_alta(centros=[100001])).json()["id"]
+
+    suspendida = admin.post(f"/administracion/usuarios/{id_ana}/suspension")
+    assert suspendida.status_code == 200
+    assert suspendida.json()["estado"] == "suspendida" and suspendida.json()["suspendida_en"] is not None
+    assert _cuenta(admin, id_ana)["estado"] == "suspendida"
+    assert [c["codigo_deis"] for c in _cuenta(admin, id_ana)["centros"]] == [100001]  # conserva sus centros
+
+    reactivada = admin.delete(f"/administracion/usuarios/{id_ana}/suspension")
+    assert reactivada.status_code == 200
+    assert reactivada.json()["estado"] == "activa" and reactivada.json()["suspendida_en"] is None
+
+    with Session(motor_memoria) as sesion:
+        acciones = sesion.scalars(
+            select(Auditoria.accion).where(Auditoria.entidad_id == str(id_ana)).order_by(Auditoria.id)
+        ).all()
+    assert acciones[-2:] == ["suspender_cuenta", "reactivar_cuenta"]
+
+
+def test_rf9_suspender_dos_veces_o_reactivar_una_activa_da_409(admin):
+    id_ana = admin.post("/administracion/usuarios", json=_alta()).json()["id"]
+
+    assert admin.delete(f"/administracion/usuarios/{id_ana}/suspension").status_code == 409
+    assert admin.post(f"/administracion/usuarios/{id_ana}/suspension").status_code == 200
+    repetida = admin.post(f"/administracion/usuarios/{id_ana}/suspension")
+    assert repetida.status_code == 409 and "ya está suspendida" in repetida.json()["detail"]
+
+
+def test_rf9_el_administrador_no_se_suspende_a_si_mismo(admin):
+    id_admin = admin.get("/administracion/usuarios").json()[0]["id"]
+
+    respuesta = admin.post(f"/administracion/usuarios/{id_admin}/suspension")
+
+    assert respuesta.status_code == 409 and "propia" in respuesta.json()["detail"]
+    assert _cuenta(admin, id_admin)["estado"] == "activa"
+
+
+def test_rf9_suspension_de_cuenta_inexistente_404(admin):
+    assert admin.post("/administracion/usuarios/999/suspension").status_code == 404
+    assert admin.delete("/administracion/usuarios/999/suspension").status_code == 404
+    assert admin.get("/administracion/usuarios/999/aviso-suspension").status_code == 404
+
+
+def test_rf9_aviso_de_suspension_con_los_centros_que_quedan_sin_jefatura(admin):
+    id_ana = admin.post("/administracion/usuarios", json=_alta(centros=[100001, 100002])).json()["id"]
+    admin.post("/administracion/usuarios", json=_alta(correo="otra@demo.sart", centros=[100002]))
+
+    aviso = admin.get(f"/administracion/usuarios/{id_ana}/aviso-suspension")
+
+    assert aviso.status_code == 200
+    assert [c["codigo_deis"] for c in aviso.json()["centros_sin_jefatura"]] == [100001]
+    assert aviso.json()["centros_sin_jefatura"][0]["nombre"]
+    assert aviso.json()["sin_subdirector"] is False
+
+
+def test_rf9_aviso_al_suspender_al_unico_subdirector(admin):
+    id_sub = admin.post(
+        "/administracion/usuarios", json=_alta(correo="sub@demo.sart", rol="subdirector")
+    ).json()["id"]
+
+    aviso = admin.get(f"/administracion/usuarios/{id_sub}/aviso-suspension").json()
+
+    assert aviso == {"centros_sin_jefatura": [], "sin_subdirector": True}
