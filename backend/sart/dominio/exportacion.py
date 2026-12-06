@@ -15,7 +15,10 @@ import io
 from collections.abc import Iterable
 from typing import Any
 
-FUENTE = "DEIS-MINSAL (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo; procesado por SART"
+FUENTE = (
+    "DEIS-MINSAL (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo (con datos de Copernicus); "
+    "procesado por SART"
+)
 ETIQUETA_NIVEL = {"alerta": "ALERTA", "atencion": "atención", "normal": "normal"}
 
 COLUMNAS = [

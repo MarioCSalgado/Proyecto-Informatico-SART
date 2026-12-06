@@ -112,7 +112,7 @@ def test_tc15_la_jefatura_exporta_solo_sus_centros(api, motor):
     assert list(fila) == COLUMNAS
     assert fila["semana_epidemiologica"] == "40"
     assert fila["nivel"] in {"normal", "atención", "ALERTA"}
-    assert fila["fuente"] == FUENTE and "CC BY-NC" in FUENTE
+    assert fila["fuente"] == FUENTE and "CC BY-NC" in FUENTE and "Copernicus" in FUENTE
 
 
 def test_tc15_las_cifras_son_las_de_rf7(api, motor):
