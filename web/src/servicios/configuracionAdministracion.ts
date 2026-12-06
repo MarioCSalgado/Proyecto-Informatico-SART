@@ -42,6 +42,11 @@ export async function guardarUmbral(
   return umbralPorCentro.parse(data)
 }
 
+export async function restablecerUmbral(codigoDeis: number, motivo: string): Promise<UmbralPorCentro> {
+  const { data } = await clienteApi.post(`${RUTA}/umbrales/${codigoDeis}/restablecer-automatico`, { motivo })
+  return umbralPorCentro.parse(data)
+}
+
 export async function listarParametros(signal: AbortSignal): Promise<ParametroVigente[]> {
   const { data } = await clienteApi.get(`${RUTA}/parametros`, { signal })
   return z.array(parametro).parse(data)
@@ -65,5 +70,5 @@ export function mensajeErrorConfiguracion(error: unknown, predeterminado: string
   if (estado === 401) return 'Inicie sesión para acceder a la configuración.'
   if (estado === 403) return 'Solo un administrador puede acceder a la configuración.'
   const detalle = error.response?.data?.detail
-  return (estado === 404 || estado === 422) && typeof detalle === 'string' ? detalle : predeterminado
+  return (estado === 404 || estado === 409 || estado === 422) && typeof detalle === 'string' ? detalle : predeterminado
 }

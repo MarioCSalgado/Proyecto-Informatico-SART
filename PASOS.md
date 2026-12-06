@@ -1,5 +1,62 @@
 # Pasos de trabajo para Claude Code
 
+## RF-9 / RB-3 · Pendientes #32 y #36 (01/12/2026)
+
+Fase 1: backend de «Restablecer cálculo automático» implementado. El administrador usa
+`POST /administracion/umbrales/{codigo_deis}/restablecer-automatico` con motivo obligatorio; se crea una
+versión calculada sin perder el manual ni el historial de T8. Sin reemplazo válido, se revierte la operación.
+Auditoría compatible con el historial actual: `recalculo_umbral`, autor administrador y operación explícita.
+Se corrigió la descripción de ventana para los nuevos umbrales de cada centro.
+
+Pruebas: `backend/tests/test_rf9_restablecer_umbrales.py`, reutilizando SQLite en memoria y el fixture
+PostgreSQL temporal de T7: 15 aprobadas con SQLite y, posteriormente, 4 aprobadas con PostgreSQL 16.16,
+incluidas persistencia y concurrencia. La instancia temporal en 127.0.0.1:55432 se detuvo al terminar;
+el fixture eliminó sus bases de prueba. Regresión backend previa: 523 aprobadas y 24 omitidas, cobertura
+de dominio/tareas 92 %; Ruff y `git diff --check` sin errores. No usar la base habitual ni SMTP externo.
+Fase 1 validada por la usuaria y guardada en `67b34a2`.
+
+Fase 2: acción «Restablecer cálculo automático» en Administración → Umbrales, solo para umbrales manuales,
+con el motivo obligatorio del formulario, bloqueo durante la solicitud y actualización desde la respuesta.
+El historial distingue el restablecimiento. Conserva las demás funciones y los permisos de T7.
+Validación: 81 pruebas frontend aprobadas, ESLint, TypeScript y build sin errores; advertencia no bloqueante
+por el paquete principal mayor de 500 kB. Ocho pruebas nuevas y ampliaciones de historial y permisos.
+La usuaria completó la revisión manual en la demostración aislada, incluido el rechazo por historia
+insuficiente, y validó la fase 2, guardada en `6d1219f`.
+
+Fase 3: control anual persistente en `ciclo_anual_umbrales` (0009), con servicio interno de año explícito,
+bloqueo por año, reintentos, omisiones, comprobación conservadora del legado y confirmación atómica.
+Mantiene los manuales, el historial de T8 y la independencia del recálculo extraordinario. Las consultas se
+mantienen estables y los parámetros se leen después de esperar los bloqueos. Se prueba con SQLite y
+PostgreSQL 16 temporal, sin migrar la demostración ni la base habitual.
+Resultados: 42 pruebas nuevas aprobadas (17 SQLite, 25 PostgreSQL 16.16); regresión completa con 578 aprobadas
+y 12 omitidas por recursos opcionales. Cobertura dominio/tareas 92 %, servicio nuevo 98 %; Ruff y diff sin
+errores. Corregida y cubierta la lectura de parámetros anteriores a la espera de un bloqueo concurrente.
+La usuaria validó la fase 3 y autorizó comenzar la fase 4. La condición acordada para la fase 4 es una ingesta
+válida del DEIS, no otra fuente.
+
+Fase 3 guardada en `e89763c`. Fase 4: activación durable junto con el éxito de DEIS y procesamiento posterior
+en otra sesión, tanto en la descarga diaria como en la carga local. No activar por archivos vacíos, inválidos,
+fuentes ambientales ni corridas sin confirmar. Recuperar al arrancar T11, sin nueva ingesta, verificando la
+corrida DEIS guardada como evidencia. Si coinciden años pendientes, un cálculo del ciclo activado más reciente
+cubre los anteriores de forma atómica y auditada; sin elegibles o ante un fallo no se cierra ninguno.
+T11 conserva sus tareas y ejecución secuencial, validando ingesta antes del pronóstico. Los fallos anuales
+se informan sin reetiquetar DEIS y sin cancelar las demás fuentes/tareas; el pronóstico puede usar el umbral
+anterior. Pruebas con fechas simuladas, archivos sintéticos y bases aisladas en `test_rf3_activacion_deis.py`.
+El tipo y etapa de los fallos quedan en el ciclo/auditoría; el pronóstico registra el uso del umbral anterior.
+Las migraciones 0001–0008 de los nueve PR abiertos son idénticas a main: 0009 no colisiona a la fecha consultada.
+Resultados iniciales: 26 casos nuevos aprobados (24 SQLite, 2 PostgreSQL 16.16); regresión completa con 604 aprobadas
+y 12 omitidas por recursos opcionales. Cobertura dominio/tareas 92 %, activación nueva 100 %; Ruff y diff sin
+errores. No se migraron la base habitual ni la demostración y no se enviaron correos externos.
+Revisión adicional: 166 pruebas relacionadas aprobadas y 1 omitida por falta de datos reales. El módulo de
+fase 4 suma 37 aprobadas (32 SQLite, 5 PostgreSQL 16.16), sin omisiones; Ruff y diff sin errores.
+Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria: regresión general
+backend/PostgreSQL y frontend, migración y documentación de #32/#36. Resultado: 615 backend aprobadas,
+12 omitidas por recursos opcionales; 81 frontend aprobadas. Cobertura global 93 %, dominio/tareas 92 %;
+Ruff, lint, TypeScript, build, cuatro pruebas de migraciones y diff correctos. No quedaron bases de prueba;
+55432 sigue activo para la demo anual nueva y su ensayo. Ver `docs/validacion_umbrales_anuales.md`.
+Validación visual anual satisfactoria confirmada por la usuaria el 01/12/2026. Autorizó guardar fase 5,
+publicar exclusivamente esta rama y abrir PR hacia main, sin merge. Pendiente trasladar acuerdos al informe.
+
 Instrucciones para ejecutar **una parte a la vez**, cuando el usuario diga «haz la parte N».
 Antes de cualquier parte, lee `CLAUDE.md`. Al terminar cada parte:
 - haz commit en español citando los IDs (RF, RNF, RB, TC) de lo que hiciste;
@@ -13,6 +70,33 @@ anótalo en `docs/pendientes_informe.md` y pregúntame.
 
 Partes 1 a 10 **hechas**: el resumen de lo que quedó funcionando está en `docs/avance.md`. La base está
 terminada; el trabajo sigue repartido en el equipo con `docs/tareas_equipo.md`.
+
+### Integración RF-4/RF-5 · 27/11/2026
+
+Primera conexión del comando ambiental con el envío de T4, probada con transportador simulado y SQLite
+aislada. Recupera las alertas que la misma corrida vuelve a evaluar sin duplicar los envíos ya registrados.
+No cambia la regla de aumento de nivel ni define antigüedad de pendientes. Alcance y pendientes en
+`docs/avance.md`; pruebas en `backend/tests/test_rf4_rf5_integracion.py`.
+
+Segunda etapa: el correo distingue pronóstico de Open-Meteo y observación SINCA de respaldo, e incluye
+la aclaración no oficial con texto controlado. Pruebas de contenido ambiental y regresión del cuerpo de
+demanda con transportadores simulados; no supone validación completa de RF-4/RF-5 ni de TC-12.
+
+Tercera etapa: seis casos PostgreSQL aprobados reutilizando `crear_base_temporal`, con destino verificado
+antes de migrar o insertar y SMTP bloqueado. Cubren generación/envío, repetición y recuperación dentro de
+la reevaluación actual, con pronóstico y SINCA. No hubo cambios de producción; la validación real de TC-12
+sigue pendiente.
+
+SMTP local preparado con Mailpit y una base nueva aislada: cuatro correos (dos destinatarios por ejemplo),
+SINCA de respaldo con 85 µg/m³ el 26/11 y pronóstico con 95 µg/m³ el 28/11. Se verificaron contenido y
+repetición sin duplicados por API, con backend 8002 y frontend 5175 separados de los servicios previos.
+**La revisión visual personal está pendiente y no se confirmó ningún acuse.** Esta evidencia sintética no
+cierra TC-12. Límites y coordinación con las nuevas ramas remotas de RF-4 en `docs/avance.md`.
+
+Revisión final: 23 casos adicionales sin cambios de producción; suite backend completa con 545 aprobadas,
+9 omitidas y 22 de integración PostgreSQL aprobadas. Cobertura de dominio/tareas 93,3 %, Ruff y diff sin
+errores. El archivo ambiental suma 42 casos (10 PostgreSQL). No hay credenciales, tokens ni datos de la
+demo incorporados. La revisión visual personal y la validación real de TC-12 siguen pendientes.
 
 ### Seguimiento T13 · 16/11/2026
 
@@ -181,8 +265,9 @@ El primer endpoint de lectura, hecho con cuidado para que sirva de ejemplo al re
 ## Parte 10 · Preparar el trabajo en equipo
 
 > **Hecha (14/11).** `.github/workflows/ci.yml`, `CONTRIBUTING.md` y `docs/tareas_equipo.md` (T1 a T14). El código ya
-> está en GitHub y la CI pasa. Pendiente fuera del repositorio, con el visto bueno de Mario: proteger `main` y crear issues. El 16/11 se agregó
-> la plantilla de PR `.github/pull_request_template.md`, citada en `CONTRIBUTING.md` y el `README.md`.
+> está en GitHub y la CI pasa. El 16/11 se agregó la plantilla de PR
+> `.github/pull_request_template.md` (citada en `CONTRIBUTING.md` y el `README.md`) y se protegió `main`: PR con una
+> aprobación y los dos trabajos de la CI en verde, también para el administrador. Pendiente: crear issues.
 
 - **CI en GitHub Actions** (`.github/workflows/`): backend con ruff, pytest con un servicio de PostgreSQL 16 y
   cobertura ≥ 70 % en `sart/dominio` y `sart/tareas` (RNF-M-1, RNF-M-2); web con lint, build y Vitest. Es parte

@@ -4,7 +4,7 @@ import { EstadoVacio } from '../componentes/EstadoVacio.tsx'
 import { IconoNivel } from '../componentes/NivelAlerta.tsx'
 import { useConsultaConfiguracion } from '../hooks/useConsultaConfiguracion.ts'
 import {
-  guardarUmbral, listarUmbrales, mensajeErrorConfiguracion, type UmbralPorCentro,
+  guardarUmbral, listarUmbrales, mensajeErrorConfiguracion, restablecerUmbral, type UmbralPorCentro,
 } from '../servicios/configuracionAdministracion.ts'
 import { leerNumeroNoNegativo } from '../utilidades/configuracion.ts'
 
@@ -15,9 +15,10 @@ export function UmbralesAdministracion() {
   const [atencion, setAtencion] = useState('')
   const [alerta, setAlerta] = useState('')
   const [motivo, setMotivo] = useState('')
-  const [guardando, setGuardando] = useState(false)
+  const [operacion, setOperacion] = useState<'manual' | 'automatico' | null>(null)
+  const guardando = operacion !== null
   const [error, setError] = useState('')
-  const [guardado, setGuardado] = useState(false)
+  const [guardado, setGuardado] = useState('')
   const centros = estado.tipo === 'lista' ? estado.datos : []
   const seleccionado = centros.find((fila) => String(fila.centro.codigo_deis) === codigo)
   const umbral = seleccionado?.umbral
@@ -32,13 +33,13 @@ export function UmbralesAdministracion() {
     setCodigo(nuevo)
     cargarValores(centros.find((fila) => String(fila.centro.codigo_deis) === nuevo)?.umbral ?? null)
     setError('')
-    setGuardado(false)
+    setGuardado('')
   }
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     if (!seleccionado || guardando) return
-    setGuardado(false)
+    setGuardado('')
     setError('')
     const justificacion = motivo.trim()
     const desdeAtencion = leerNumeroNoNegativo(atencion)
@@ -56,18 +57,40 @@ export function UmbralesAdministracion() {
       return
     }
 
-    setGuardando(true)
+    setOperacion('manual')
     try {
       const nuevo = await guardarUmbral(seleccionado.centro.codigo_deis, {
         umbral_atencion: desdeAtencion, umbral_alerta: desdeAlerta, motivo: justificacion,
       })
       actualizar((datos) => datos.map((fila) => fila.centro.codigo_deis === nuevo.centro.codigo_deis ? nuevo : fila))
       cargarValores(nuevo.umbral)
-      setGuardado(true)
+      setGuardado('Umbrales guardados.')
     } catch (fallo) {
       setError(mensajeErrorConfiguracion(fallo, 'No se pudieron guardar los umbrales.'))
     } finally {
-      setGuardando(false)
+      setOperacion(null)
+    }
+  }
+
+  async function restablecer() {
+    if (!seleccionado || umbral?.origen !== 'manual' || guardando) return
+    setGuardado('')
+    setError('')
+    const justificacion = motivo.trim()
+    if (!justificacion) {
+      setError('El motivo del cambio es obligatorio.')
+      return
+    }
+    setOperacion('automatico')
+    try {
+      const nuevo = await restablecerUmbral(seleccionado.centro.codigo_deis, justificacion)
+      actualizar((datos) => datos.map((fila) => fila.centro.codigo_deis === nuevo.centro.codigo_deis ? nuevo : fila))
+      cargarValores(nuevo.umbral)
+      setGuardado('Cálculo automático restablecido.')
+    } catch (fallo) {
+      setError(mensajeErrorConfiguracion(fallo, 'No se pudo restablecer el cálculo automático.'))
+    } finally {
+      setOperacion(null)
     }
   }
 
@@ -111,7 +134,7 @@ export function UmbralesAdministracion() {
               <div className="campo__caja">
                 <input id={`${id}-atencion`} type="number" step="any" min="0" required
                   disabled={!seleccionado || guardando} value={atencion}
-                  onChange={(evento) => { setAtencion(evento.target.value); setGuardado(false) }} />
+                  onChange={(evento) => { setAtencion(evento.target.value); setGuardado('') }} />
               </div>
             </div>
             <div className="campo">
@@ -122,23 +145,37 @@ export function UmbralesAdministracion() {
               <div className="campo__caja">
                 <input id={`${id}-alerta`} type="number" step="any" min="0" required
                   disabled={!seleccionado || guardando} value={alerta}
-                  onChange={(evento) => { setAlerta(evento.target.value); setGuardado(false) }} />
+                  onChange={(evento) => { setAlerta(evento.target.value); setGuardado('') }} />
               </div>
             </div>
             <div className="campo campo--ancho">
               <label htmlFor={`${id}-motivo`}>Motivo del cambio</label>
               <textarea id={`${id}-motivo`} rows={3} required disabled={!seleccionado || guardando} value={motivo}
-                onChange={(evento) => { setMotivo(evento.target.value); setGuardado(false) }} />
+                onChange={(evento) => { setMotivo(evento.target.value); setGuardado('') }} />
             </div>
             <div className="formulario-grilla__pie">
               <p className="nota">Consultas por semana. Atención debe ser menor o igual que Alerta. El motivo es obligatorio.</p>
-              <button type="submit" className="boton-primario" disabled={!seleccionado || guardando}>
-                {guardando ? 'Guardando umbrales…' : 'Guardar umbrales'}
-              </button>
+              <div className="acciones">
+                {umbral?.origen === 'manual' && (
+                  <button type="button" className="boton-secundario" disabled={guardando}
+                    aria-describedby={`${id}-restablecer-ayuda`} onClick={restablecer}>
+                    {operacion === 'automatico' ? 'Restableciendo…' : 'Restablecer cálculo automático'}
+                  </button>
+                )}
+                <button type="submit" className="boton-primario" disabled={!seleccionado || guardando}>
+                  {operacion === 'manual' ? 'Guardando umbrales…' : 'Guardar umbrales'}
+                </button>
+              </div>
             </div>
           </form>
+          {umbral?.origen === 'manual' && (
+            <p id={`${id}-restablecer-ayuda`} className="nota">
+              Restablecer utiliza los datos y parámetros vigentes, con el motivo indicado. Si no hay historia
+              suficiente, se conserva el umbral manual. Las alertas anteriores mantienen sus umbrales originales.
+            </p>
+          )}
           {error && <p className="pendiente" role="alert">{error}</p>}
-          {guardado && <p className="nota" role="status">Umbrales guardados.</p>}
+          {guardado && <p className="nota" role="status">{guardado}</p>}
         </>
       )}
     </section>

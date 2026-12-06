@@ -15,12 +15,22 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from sart.db.modelos import ConsultaSemanal, SemanaCarga
+from sart.db.modelos import ConsultaSemanal, SemanaCarga, UmbralCentro, Usuario
 from sart.db.supuestos import parametros_vigentes
-from sart.db.umbrales import guardar_umbrales_calculados
+from sart.db.umbrales import (
+    ErrorUmbral,
+    guardar_umbral_restablecido,
+    guardar_umbrales_calculados,
+    umbral_vigente,
+)
 from sart.dominio.semana_completa import evaluar_semanas, ultima_semana_completa
 from sart.dominio.semanas import inicio_semana, semana_epidemiologica
-from sart.dominio.umbrales import calcular_umbrales, semanas_de_la_ventana
+from sart.dominio.umbrales import UmbralCalculado, calcular_umbrales, semanas_de_la_ventana
+from sart.dominio.valores import OrigenUmbral
+
+
+class SinSemanasCompletas(ValueError):
+    """RB-4: no hay un corte válido; el ciclo anual debe quedar pendiente por falta de datos."""
 
 
 def totales_semanales(sesion: Session, causas: list[str]) -> dict[int, dict[date, float]]:
@@ -94,12 +104,26 @@ def recalcular_umbrales(
     haya marcado antes.
     """
     parametros = parametros or parametros_vigentes(sesion)
-    ultima_completa = marcar_semanas(sesion, parametros)
+    umbrales, hasta, centros = _calcular_desde_la_base(sesion, parametros, hasta=hasta)
+    resumen = guardar_umbrales_calculados(
+        sesion, {c: (u.atencion, u.alerta) for c, u in umbrales.items()},
+        anios_usados={c: u.descripcion for c, u in umbrales.items()},
+    )
+    return {**resumen, "sin_historia": centros - len(umbrales), "hasta": hasta}
+
+
+def _calcular_desde_la_base(
+    sesion: Session, parametros: dict[str, Any], *, hasta: date | None = None, centro_id: int | None = None
+) -> tuple[dict[int, UmbralCalculado], date, int]:
+    """Prepara RB-3 sin confirmar: marcas y umbrales pertenecen a la misma transacción."""
+    ultima_completa = marcar_semanas(sesion, parametros, confirmar=False)
     if hasta is None:
         if ultima_completa is None:
-            raise ValueError("No hay semanas completas: primero cargue las consultas.")
+            raise SinSemanasCompletas("No hay semanas completas: primero cargue las consultas.")
         hasta = ultima_completa
     series = totales_semanales(sesion, parametros["ingesta"]["causas_en_consultas"])
+    if centro_id is not None:
+        series = {centro_id: series[centro_id]} if centro_id in series else {}
     invalidas = {
         inicio_semana(s.anio, s.semana)
         for s in sesion.scalars(select(SemanaCarga).where(SemanaCarga.completa.is_(False)))
@@ -115,8 +139,36 @@ def recalcular_umbrales(
         minimo_semanas=int(parametros["modelo"]["min_semanas_historia"]),
         semanas_invalidas=invalidas,
     )
-    descripcion = next(iter(umbrales.values())).descripcion if umbrales else ""
-    resumen = guardar_umbrales_calculados(
-        sesion, {c: (u.atencion, u.alerta) for c, u in umbrales.items()}, anios_usados=descripcion
-    )
-    return {**resumen, "sin_historia": len(series) - len(umbrales), "hasta": hasta}
+    return umbrales, hasta, len(series)
+
+
+def restablecer_calculo_automatico(
+    sesion: Session, centro_id: int, *, autor: Usuario, motivo: str
+) -> UmbralCentro:
+    """RF-9/RB-3: vuelve al cálculo vigente; no ejecuta ni completa un ciclo anual (#32)."""
+    try:
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise ErrorUmbral("El motivo del cambio es obligatorio.")
+        anterior = umbral_vigente(sesion, centro_id)
+        if anterior is None:
+            raise ErrorUmbral("El centro no tiene un umbral vigente que restablecer.")
+        if anterior.origen is OrigenUmbral.CALCULADO:
+            return anterior
+        parametros = parametros_vigentes(sesion)
+        try:
+            umbrales, _, _ = _calcular_desde_la_base(sesion, parametros, centro_id=centro_id)
+        except ValueError as error:
+            raise ErrorUmbral(str(error)) from error
+        if centro_id not in umbrales:
+            raise ErrorUmbral("El centro no tiene suficientes semanas válidas para restablecer el cálculo.")
+        # Como el recálculo general, primero las marcas RB-4 y después el centro.
+        # El guardado vuelve a leer el vigente bajo bloqueo para respetar escrituras concurrentes.
+        nuevo = guardar_umbral_restablecido(
+            sesion, centro_id, umbrales[centro_id], autor=autor, motivo=motivo
+        )
+        sesion.commit()
+        return nuevo
+    except Exception:
+        sesion.rollback()
+        raise

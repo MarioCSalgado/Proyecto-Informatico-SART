@@ -95,6 +95,13 @@ class OrigenUmbral(StrEnum):
     MANUAL = "manual"
 
 
+class EstadoCicloUmbral(StrEnum):
+    """RF-3/RB-3: solo un cierre confirmado evita volver a procesar un año."""
+
+    PENDIENTE = "pendiente"
+    COMPLETADO = "completado"
+
+
 class EstadoCorrida(StrEnum):
     """Estado de cada corrida de una tarea programada o de una carga (RNF-M-3)."""
 

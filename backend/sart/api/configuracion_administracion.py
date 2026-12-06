@@ -5,7 +5,7 @@ from http import HTTPStatus
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, JsonValue, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
 from sqlalchemy import String, cast, select
 
 from sart.api.dependencias import SesionDB, requiere_rol
@@ -15,6 +15,7 @@ from sart.db.umbrales import ErrorUmbral, fijar_umbral_manual, umbral_vigente
 from sart.dominio.roles import Rol
 from sart.dominio.supuestos import ErrorAjuste, valor_en
 from sart.dominio.valores import OrigenUmbral
+from sart.tareas.semanas_y_umbrales import restablecer_calculo_automatico
 
 router = APIRouter(prefix="/administracion", tags=["configuración"])
 
@@ -48,6 +49,11 @@ class CambioUmbral(BaseModel):
 
 class CambioParametro(BaseModel):
     valor: Numero
+    motivo: Motivo
+
+
+class RestablecimientoUmbral(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     motivo: Motivo
 
 
@@ -102,6 +108,21 @@ def cambiar_umbral(
         )
     except ErrorUmbral as error:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, str(error)) from None
+    return _umbral_por_centro(centro, umbral)
+
+
+@router.post("/umbrales/{codigo_deis}/restablecer-automatico")
+def restablecer_umbral(
+    codigo_deis: int, datos: RestablecimientoUmbral, sesion: SesionDB, autor: Administrador
+) -> UmbralPorCentro:
+    """RF-9: restablece RB-3 con datos vigentes; sin reemplazo válido, conserva el manual (409)."""
+    centro = sesion.scalar(select(CentroSalud).where(CentroSalud.codigo_deis == codigo_deis))
+    if centro is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, "No existe un centro con ese código.")
+    try:
+        umbral = restablecer_calculo_automatico(sesion, centro.id, autor=autor, motivo=datos.motivo)
+    except ErrorUmbral as error:
+        raise HTTPException(HTTPStatus.CONFLICT, str(error)) from None
     return _umbral_por_centro(centro, umbral)
 
 

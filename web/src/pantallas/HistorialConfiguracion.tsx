@@ -43,6 +43,13 @@ function referencia(cambio: CambioConfiguracion): string {
   return cambio.entidad_id ? `Centro #${cambio.entidad_id}` : 'Referencia sin registrar'
 }
 
+function accion(cambio: CambioConfiguracion): string {
+  const nuevo = cambio.valor_nuevo
+  if (cambio.accion === 'recalculo_umbral' && nuevo && typeof nuevo === 'object' && !Array.isArray(nuevo)
+    && nuevo.operacion === 'restablecer_calculo_automatico') return 'Restablecimiento automático'
+  return ACCIONES[cambio.accion]
+}
+
 export function HistorialConfiguracion() {
   const id = useId()
   const { estado, recargar } = useConsultaConfiguracion(listarHistorialConfiguracion, 'No se pudo cargar el historial.')
@@ -83,7 +90,7 @@ export function HistorialConfiguracion() {
                   <td><time dateTime={cambio.fecha}>{FECHA.format(new Date(cambio.fecha))}</time></td>
                   <td>{autor(cambio)}</td>
                   <th scope="row" className="tabla__centro">
-                    {referencia(cambio)}<span className="tabla__codigo">{ACCIONES[cambio.accion]}</span>
+                    {referencia(cambio)}<span className="tabla__codigo">{accion(cambio)}</span>
                   </th>
                   <td>{valorMostrado(cambio.valor_anterior)}</td>
                   <td>{valorMostrado(cambio.valor_nuevo)}</td>

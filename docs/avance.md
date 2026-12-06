@@ -1,6 +1,180 @@
 # Avance del código
 
-Estado al **17 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo (ver `docs/tareas_equipo.md`)
+## RF-3 / RF-9 / RB-3 / RF-10 · Validación general #32/#36, fase 5 (01/12/2026)
+
+Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria tras la comprobación visual satisfactoria del 01/12/2026.
+[Evidencia, límites y pasos de demostración](validacion_umbrales_anuales.md).
+
+Frontend completo: **81 pruebas aprobadas en 12 archivos**, ESLint, TypeScript y build correctos.
+Advertencia no bloqueante del paquete principal mayor de 500 kB. Backend general: **615 aprobadas y
+12 omitidas**, sin fallos, con PostgreSQL 16.16 aislado. Cobertura global **93 %** y dominio/tareas **92 %**
+(mínimo 70 %). Las omisiones requieren datos reales (8), Mailpit (1) o el contenedor de restauración (3).
+Los 98 casos de las fases 1, 3 y 4 y las cuatro pruebas de migraciones aprobaron sin omisiones, incluidas
+concurrencia, transacciones, upgrade/downgrade y correspondencia del esquema con los modelos. Ruff y
+`git diff --check` correctos. Advertencia existente de Starlette sobre su cliente de pruebas.
+
+Nueva demo personal en `sart_demo_anual_7b77ffdf`, PostgreSQL 16.16, web `http://127.0.0.3:5175`, proxy
+a backend `8002`. Inicio de sesión y rutas de T7/T8 verificados por HTTP. Ensayo independiente completo
+aprobado en otra base nueva: corte, recuperación, no duplicación, manual antiguo y versiones de T8.
+La simulación final también se ejecutó sobre la demo personal y su revisión visual fue satisfactoria. Los archivos,
+credenciales y datos sintéticos se encuentran fuera del repositorio. No se cambiaron `.env`, el reloj
+del equipo, Docker ni los servicios anteriores. El predictor de la demo es controlado; no valida el GLM.
+No quedaron bases `sart_prueba_*`. El clúster aislado 55432 permanece activo para las dos bases nuevas
+de demo/ensayo. No hay cambios de producción en fase 5. El ciclo 2026 quedó completado con un intento;
+100001 pasó de 40/50 a 137,25/146,10 y ambos manuales conservaron 70/90. T8 conserva cuatro alertas.
+TC-19 continúa parcial y falta trasladar las decisiones al informe y la especificación generada.
+
+## RF-1 / RF-3 / RB-3 / T11 · Activación tras DEIS, fase 4 (01/12/2026)
+
+La descarga diaria y `sart.catalogo cargar --consultas ...` registran la activación del año desde marzo,
+en la misma confirmación que la corrida DEIS aceptada. Solo una corrida DEIS exitosa, terminada y con
+registros admitidos permite ejecutar el ciclo, en una sesión independiente después del commit. Un corte
+entre esa confirmación y el cálculo deja el año pendiente y la referencia a su corrida DEIS. El arranque
+del planificador verifica esa evidencia confirmada y recupera el pendiente sin esperar otra ingesta.
+También se reintenta tras una nueva ingesta válida. Se recuperan pendientes incluso en enero/febrero; no se
+crean ciclos históricos sin activación ni se anticipa el año actual antes del mes configurado.
+
+Si coinciden varios años pendientes, se evalúa una sola vez el ciclo activado más reciente, con los datos
+y parámetros vigentes. Solo al completarlo se registran los anteriores como cubiertos por ese año, con
+el mismo corte, cero versiones adicionales y auditoría explícita. El cierre es atómico: un fallo o la
+ausencia de centros elegibles deja los pendientes abiertos; no se simulan recálculos históricos separados.
+
+El cálculo ocurre antes de procesar SINCA y Open-Meteo. Sus fallos, incluida una configuración SINCA
+incorrecta, no bloquean el ciclo DEIS. Si falla el cálculo, se informa por separado, sin convertir DEIS
+en una fuente fallida ni impedir las demás descargas. El tipo y la etapa del error quedan en el ciclo y
+la auditoría, sin copiar mensajes arbitrarios; la corrida de pronóstico registra el uso del umbral anterior.
+Una falla en la confirmación de la corrida no puede
+activar el ciclo ni anunciar la fuente como cargada correctamente.
+
+T11 mantiene las mismas tareas, comandos y ejecución secuencial. Se valida que la ingesta no esté
+programada después del pronóstico (si coinciden, la ingesta va primero). El proceso de ingesta incluye el
+ciclo antes de terminar, por lo que el pronóstico posterior utiliza el umbral confirmado. Si el cálculo
+falla, T11 conserva su política de continuar: el pronóstico usa el último umbral vigente. No se añadió una
+tarea anual periódica ni recuperación general de horarios perdidos. Al iniciar se ejecuta únicamente la
+recuperación de ciclos anuales ya activados; si falla, la programación normal continúa. `--mostrar` sigue
+siendo de consulta. Una ingesta o recuperación lenta puede retrasar las tareas siguientes.
+
+Pruebas en `backend/tests/test_rf3_activacion_deis.py`: fechas simuladas, carga real de archivos sintéticos,
+transportes sin red, interrupciones antes/después del commit, cambio de año, pronóstico con umbral nuevo o
+anterior, fallos ambientales y concurrencia sobre PostgreSQL temporal. Se conserva la fase 3 validada;
+la fase 4 fue validada por la usuaria; esto no constituye validación con fuentes externas reales o cron de producción.
+
+Verificación inicial del 01/12, previa a la revisión adicional: **604 pruebas backend aprobadas y 12
+omitidas**, sin fallos. Los **26 casos nuevos
+aprobaron: 24 con SQLite y 2 con PostgreSQL 16.16**, incluidos ingestas concurrentes y rechazo de corridas
+sin confirmar. Cobertura de dominio/tareas **92 %** (mínimo exigido: 70 %), activación nueva **100 %**;
+Ruff y `git diff --check` sin errores. Las omisiones requieren datos reales, Mailpit o el entorno Docker de
+restauración; no corresponden a esta integración.
+
+Revisión adicional de los cuatro escenarios: se reprodujo el cálculo doble de dos años pendientes y se
+añadieron pruebas de recuperación sin ingesta, validación de su evidencia, cierre conjunto reversible y
+diagnóstico del pronóstico. Tras `git fetch origin`, los nueve PR abiertos (#1, #26, #27, #30–#35) conservan
+las migraciones 0001–0008 idénticas a `origin/main`, sin cambios de modelos: no hay colisión de revisión
+con 0009 a sus commits consultados. Esto verifica el esquema, no una integración general de sus ramas.
+
+Resultado de esta revisión: **166 pruebas relacionadas aprobadas y 1 omitida** por falta del dataset real
+opcional, sin fallos. Incluye control anual, descarga, T11, pronóstico, T7, T8 y migraciones. El módulo de
+fase 4 reúne ahora **37 casos aprobados: 32 SQLite y 5 PostgreSQL 16.16**. Se verificaron bloqueos con dos
+ingestas concurrentes y un año anterior pendiente, reversión del cierre conjunto y reintento sin ingesta.
+Ruff, `git diff --check` y la única cabeza Alembic 0009: correctos. No se modificaron la base habitual,
+la demostración ni los PR consultados. La fase 4 fue validada y guardada posteriormente en `cc0e895`.
+
+## RF-3 / RF-9 / RB-3 · Control persistente del ciclo anual, fase 3 (01/12/2026)
+
+Servicio interno `procesar_ciclo_anual(sesion, anio, fecha=...)` y migración aditiva 0009 para
+`ciclo_anual_umbrales`: un registro por año, pendiente/completado, intentos, último error, corte o evidencia
+previa y resumen de omisiones. El año explícito permite recuperar un pendiente después de diciembre.
+Antes del mes configurado no inicia ese ciclo. En esta fase el servicio quedó independiente;
+su conexión con la ingesta y el planificador corresponde a la fase 4 descrita arriba.
+
+El bloqueo del año serializa intentos concurrentes. Las consultas permanecen estables durante RB-4/RB-3;
+los parámetros se leen después de obtener los bloqueos. Umbrales, marcas y cierre se confirman juntos.
+Un fallo de procesamiento revierte cambios y guarda el intento pendiente. Una desconexión antes del commit
+revierte todo el intento, incluido su contador: no deja un cierre falso y permite reintentar. No hay un estado
+«en curso» persistente que requiera caducidad.
+Se respetan todos los manuales y se conservan umbrales anteriores de centros sin historia suficiente, con
+advertencias y omisiones registradas. Sin centros elegibles por historia no cierra el ciclo; con elegibles,
+solo cierra tras procesarlos todos, incluidas las omisiones justificadas por origen manual.
+
+En el primer intento, acreditar un recálculo anterior exige una corrida exitosa del año desde marzo,
+su cantidad de centros, auditorías de sistema y versiones calculadas concordantes dentro de la corrida.
+La ausencia de evidencia completa obliga a recalcular. El legado no guardaba el corte exacto: al acreditarlo
+se conserva el identificador de evidencia y no se inventa una fecha de corte. Los nuevos recálculos
+extraordinarios quedan identificados en auditoría y no acreditan ni cierran el ciclo anual. Tampoco lo hace
+«Restablecer cálculo automático» de T7. Las versiones originales usadas por T8 permanecen intactas.
+
+Pruebas en `backend/tests/test_rf3_ciclo_anual_umbrales.py` con SQLite en memoria y bases PostgreSQL 16
+temporales, incluidos bloqueos, ajuste de parámetros durante la espera, fallo parcial, pérdida real de la
+conexión y migración con datos previos. La fase 3 fue validada por la usuaria; la activación tras una ingesta válida del
+DEIS corresponde exclusivamente a la fase 4. No se migraron la base habitual ni la demostración manual.
+
+Verificación del 01/12: **578 pruebas backend aprobadas y 12 omitidas**, cobertura de dominio/tareas del
+**92 %** y del servicio nuevo del **98 %**. Los **42 casos nuevos aprobaron: 17 con SQLite y 25 con PostgreSQL
+16.16**, sin omisiones. Incluyen regresión del caso de parámetros leídos antes de esperar el bloqueo,
+corregido leyendo los valores después de obtener los bloqueos. Las omisiones de la suite completa requieren
+datos reales, SMTP con Mailpit o el contenedor de restauración; ninguna se debe a PostgreSQL no disponible.
+Ruff y `git diff --check` sin errores. No se repitieron las verificaciones de frontend: su código no cambió
+desde la fase 2 validada.
+
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 2 (01/12/2026)
+
+La pestaña «Umbrales» de Administración ofrece «Restablecer cálculo automático» solo cuando el centro
+seleccionado tiene un umbral manual. Reutiliza el motivo obligatorio del formulario y llama al endpoint de
+la fase 1; no envía los valores del borrador manual. Actualiza los valores, origen y ventana desde la respuesta,
+limpia el motivo y bloquea nuevas acciones mientras espera. Si falla, conserva los valores y el motivo;
+el HTTP 409 muestra la explicación de falta de historia. El historial identifica la operación como
+«Restablecimiento automático» con autor, motivo y valores anteriores/nuevos al abrir su pestaña.
+
+Se conservan los estilos, la edición manual, los parámetros y las pestañas de T7. La ruta de Administración
+sigue restringida a administradores y la API vuelve a comprobar el rol. No se implementó el ciclo anual (#36).
+Pruebas de interfaz y navegación en `configuracionAdministracion.test.tsx` y `pantallas.test.tsx`.
+La usuaria completó satisfactoriamente la comprobación visual en una demostración aislada con PostgreSQL
+16.16 y datos sintéticos: edición manual, motivo obligatorio, restablecimiento, origen y valores actualizados,
+auditoría y rechazo por historia insuficiente. No se modificó la base habitual.
+
+Validación del 01/12: **81 pruebas frontend aprobadas** (8 nuevas, más ampliaciones del historial y permisos),
+ESLint, TypeScript y build sin errores. El build avisa del paquete principal mayor de 500 kB; no bloquea la
+compilación. Se restauró `node_modules` desde el lockfile porque faltaban dependencias del mapa, sin cambiar
+`package.json` ni `package-lock.json`. La fase 2 quedó validada mediante pruebas automatizadas y revisión manual.
+
+Comprobación manual en una base de pruebas: entrar como administradora, abrir Administración → Umbrales,
+elegir un centro con umbral manual, escribir el motivo y pulsar «Restablecer cálculo automático». Verificar
+los valores calculados y el registro en Historial. Sin historia suficiente, debe mostrarse el motivo del
+rechazo y mantenerse el manual; sin motivo, no debe enviarse la solicitud.
+
+## RF-9 / RB-3 · Restablecer cálculo automático, fase 1 (01/12/2026)
+
+Backend disponible mediante `POST /administracion/umbrales/{codigo_deis}/restablecer-automatico`, solo para
+administradores, con `{"motivo": "justificación"}` y sin otros campos. Devuelve el mismo contrato de umbral
+por centro de T7 (200). Sin sesión: 401; rol no permitido: 403; centro inexistente: 404; sin umbral vigente
+o sin datos válidos suficientes: 409; cuerpo inválido: 422. Repetir cuando ya es calculado devuelve el vigente
+sin versiones ni auditorías adicionales.
+
+Reutiliza RB-3 y los parámetros vigentes, con mínimo de 52 semanas. Conserva el manual anterior y confirma
+marcas RB-4, reemplazo y auditoría en una transacción. La auditoría usa `recalculo_umbral`, compatible con T7,
+con autor administrador, motivo, valores anteriores/nuevos, ventana y operación
+`restablecer_calculo_automatico`. Los nuevos cálculos guardan la ventana propia de cada centro.
+T8 conserva los umbrales originales y la siguiente corrida puede utilizar el reemplazo.
+
+No se añadió interfaz, migración ni control del ciclo anual: pendientes de las fases siguientes (#32, #36).
+Las pruebas nuevas están en `backend/tests/test_rf9_restablecer_umbrales.py`, con SMTP bloqueado y bases
+aisladas. Los casos PostgreSQL reutilizan el fixture de T7, que verifica `sart_prueba_*` y `current_database()`
+antes de migrar. Cubren persistencia y concurrencia con otro restablecimiento, edición manual y recálculo
+extraordinario.
+
+Verificación del 01/12: regresión backend con **523 aprobadas y 24 omitidas**, cobertura de dominio/tareas
+del **92 %**. En esa ejecución no estaba disponible PostgreSQL; también se omitieron comprobaciones
+opcionales que requieren datos reales, Mailpit o el contenedor de respaldos. El archivo nuevo obtuvo
+**15 aprobadas con SQLite** y, en una ejecución posterior, **4 aprobadas con PostgreSQL 16.16**, sin omisiones
+entre esos cuatro casos. Se validaron persistencia, idempotencia y las tres situaciones de concurrencia.
+
+PostgreSQL se ejecutó con binarios portables en una carpeta temporal, solo en `127.0.0.1:55432`, con
+credenciales nuevas y `DATABASE_URL` exclusiva del proceso de pruebas. Se verificaron versión, directorio y
+conexión antes de migrar. El fixture eliminó las bases `sart_prueba_*` y la instancia temporal se detuvo al
+terminar. No se modificaron la base habitual, el PostgreSQL 18 existente en 5432, `.env` ni Docker Compose.
+Ruff y `git diff --check` sin errores.
+
+Estado al **30 de noviembre de 2026**: integradas las tareas T1 a T12 del equipo y los PR #1, #26, #27 y #30 a #33; el 27/11, RF-4 en todas las comunas, la comparación con un modelo alternativo y TC-12 y TC-19 con datos reales (ver `docs/tareas_equipo.md`)
 sobre la base del 14/11. Este documento
 resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para el asistente de código está en
 `PASOS.md`; las desviaciones de la especificación, en `docs/pendientes_informe.md`; los casos de prueba, en
@@ -10,7 +184,7 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
 
 | Área | Qué hace | IDs | Dónde |
 |---|---|---|---|
-| Entorno | `docker compose up -d --build` levanta base, API, planificador y web (http://localhost:8080) dentro de 2 vCPU y 3,9 GB; `docker compose up -d db` sigue sirviendo para desarrollar; la API lee el `.env` sola | RNF-P-1, RNF-P-2, TC-13 | `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `backend/sart/configuracion.py` |
+| Entorno | `docker compose up -d --build` levanta base, API, planificador, web (http://localhost:8080) y Mailpit, el correo de la entrega (http://localhost:8025), dentro de 2 vCPU y 3,96 GB; sin despliegue remoto (decisión del 29/11, #63); `docker compose up -d db` sigue sirviendo para desarrollar; la API lee el `.env` sola | RNF-P-1, RNF-P-2, TC-13 | `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `backend/sart/configuracion.py` |
 | Planificador | Respaldo 04:30, ingesta 05:00, pronóstico lunes 06:00, alerta ambiental 07:00, boletín lunes 07:30 y seguimiento de RB-2 cada hora; cada tarea en su proceso; los horarios se leen del YAML en cada vuelta | RNF-P-1, RNF-M-4, TC-13 | `python -m sart.planificador [--mostrar]`, `sart/dominio/planificador.py` (T11, pendientes #57) |
 | Parámetros | Todos los supuestos y umbrales en el YAML; el administrador ajusta solo las claves de `administracion.parametros_editables` y las corridas leen `parametros_vigentes(sesion)` | RNF-M-4, RF-9 | `config/parametros.yaml`, `sart/db/supuestos.py` (pendientes #31) |
 | Cuentas | Alta solo con la aceptación de la finalidad, Argon2id, 3 roles, centros asignados, restablecer clave; todo queda en la auditoría | RF-16, RF-9, RNF-S-1, TC-16 | `python -m sart.cuentas …` |
@@ -33,7 +207,7 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
 | Estado de los centros | Mi centro con el pronóstico, su rango, el nivel, el gráfico de 12 semanas (o tabla), la dotación guardada y el MP2,5 de la zona (RB-5); Red de centros con conteos, filtros, mapa sincronizado con los filtros, tabla ordenada por nivel y calendario de calor; detalle de un centro en `/red/<código>`; avisos de datos antiguos y de pronóstico desactualizado | RF-7, RF-6, RF-12, RB-5, TC-20, RNF-U-1 | `web/src/pantallas/`, `web/src/componentes/MapaCentros.tsx`, `DetalleCentro.tsx`, `GraficoConsultas.tsx` |
 | Administración de cuentas | Pestaña «Usuarios»: lista de cuentas, alta con el texto de la finalidad y su aceptación, centros de cada jefatura y baja; solo el administrador; todo en la auditoría sin nombre ni correo | RF-9, RF-16, TC-09, TC-16 | `sart/api/administracion.py`, `web/src/pantallas/UsuariosAdministracion.tsx` (T6, pendientes #51) |
 | Acuse | Página `/acuse/<token>` con «Confirmar lectura» (abrir no registra nada; una sola vez; exige sesión y solo el destinatario) y el seguimiento de RB-2 con el correo de RF-5: reenvío a las 24 h, aviso al Subdirector a las 48 h y aviso al administrador de las fallidas | RF-15, RB-2, TC-06 | `sart/api/acuse.py`, `sart/dominio/acuse.py`, `web/src/pantallas/Acuse.tsx`, `python -m sart.tareas seguimiento` (T5, pendientes #50, #53, #54) |
-| Boletín del LLM | Texto para el LLM solo con cifras agregadas, revisión de cifras y niveles, plantilla de respaldo; envío por correo a cada jefatura (sus centros) y al Subdirector (la red), una vez por semana; sin proveedor todavía | RF-8, TC-18 | `sart/dominio/boletin.py`, `python -m sart.tareas boletin` (T12, pendientes #52, #55) |
+| Boletín del LLM | Redactado por Claude Haiku 5.5 (`boletin.llm`, clave en `ANTHROPIC_API_KEY`) con solo cifras agregadas; revisión de cifras y niveles; si falta la clave o el LLM falla, sale la plantilla; envío por correo a cada jefatura (sus centros) y al Subdirector (la red), una vez por semana | RF-8, TC-18 | `sart/dominio/boletin.py`, `sart/tareas/redactor_llm.py`, `python -m sart.tareas boletin` (T12, pendientes #52, #55, #63) |
 | Datos reales del DEIS | `cargar_consultas` acepta el archivo real (`EstablecimientoCodigo`, `NumTotal`…) sin sumar dos veces subtotales ni totales, y reparte en enteros las semanas que cruzan el año | RF-1, TC-02, #45 | `sart/dominio/ingesta_deis.py`, `sart/tareas/carga.py` (T1, pendientes #58) |
 | Descarga diaria | DEIS, SINCA y Open-Meteo con copia cruda, reintentos, aviso tras fallas seguidas y último dato válido | RF-1, TC-02, RNF-M-3 | `python -m sart.tareas.descarga` (T2) |
 | Alerta ambiental | Promedio diario pronosticado de MP2,5 de los próximos días por zona, clasificado con RB-1; «datos insuficientes» sin pronóstico; respaldo con SINCA si TC-12 no cumple (RNF-Q-4) | RF-4, TC-12 | `python -m sart.tareas ambiental`, `sart/tareas/ambiental.py` (T3) |
@@ -42,6 +216,90 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
 | Historial de alertas | Alertas pasadas de los centros del usuario frente a lo observado, con filtros y estado del acuse | RF-10, TC-19 | `sart/api/alertas.py` (T8) |
 | Exportación CSV | «Descargar CSV» (Mi centro) y «Exportar red CSV» (Red de centros), con los centros que cada rol ve | RF-11, TC-15 | `GET /exportar/centros.csv` (T9, pendientes #56) |
 | Sistema de diseño | Colores, tipografía (Figtree + Noto Sans), formas y componentes de SART; tokens en `App.scss` y tema de MUI con los mismos valores; contrastes AA verificados; niveles con texto e ícono SVG | RNF-U-1 | `DESIGN.md`, `web/src/tema.ts` |
+
+### Integración ambiental RF-4/RF-5 · primera etapa (27/11/2026)
+
+El comando `python -m sart.tareas ambiental` entrega al envío de T4 las alertas que la propia corrida
+evalúa, incluidas las ya guardadas. Conserva los destinatarios, estados y límites de intentos existentes.
+`backend/tests/test_rf4_rf5_integracion.py` comprueba el recorrido con pronósticos y respaldo SINCA,
+persistencia, repetición sin duplicados y recuperación de avisos pendientes, en SQLite en memoria y con
+transportador simulado; SMTP real está bloqueado. La recuperación se limita a las alertas evaluadas:
+no se definió una política de antigüedad ni se modificó la regla de aumento de nivel. La prueba de este
+recorrido en PostgreSQL se completó en la tercera etapa y el envío SMTP local se comprobó con Mailpit
+(ver abajo); sigue pendiente la revisión visual personal de la usuaria.
+Esta etapa no acredita la sensibilidad real de TC-12 ni cierra TC-19 (TC-19 se cerró aparte con el invierno
+2025 real, #62; TC-12 sigue sin ser evaluable, #61 y #65).
+Verificación de esta etapa: 105 pruebas relacionadas aprobadas (11 nuevas), Ruff y `git diff --check`
+sin errores. Se excluyó expresamente la prueba SMTP opcional de Mailpit para no enviar correos.
+
+### Contenido del correo ambiental RF-4/RF-5 · segunda etapa (27/11/2026)
+
+El correo distingue Open-Meteo (pronóstico ambiental) de SINCA (observación utilizada como respaldo,
+no un pronóstico). Conserva zona, emisión, nivel, MP2,5, día objetivo u observado y enlace de acuse.
+Añade texto controlado indicando que el aviso de SART no constituye una declaración oficial de episodio
+crítico, sin copiar el mensaje libre de la alerta. También se aplica al recordatorio que reutiliza ese detalle.
+Las pruebas comprueban ambos contenidos ambientales y que el cuerpo del correo de demanda conserve
+sus cifras y formato: 67 pruebas relacionadas aprobadas (3 nuevas), con SQLite aislada y transportadores
+simulados; Ruff y `git diff --check` sin errores. Se excluyó la prueba SMTP opcional de Mailpit.
+Este avance no valida por completo RF-4/RF-5 ni la sensibilidad real de TC-12, ni cierra TC-19.
+
+### Integración ambiental en PostgreSQL · tercera etapa (27/11/2026)
+
+Se reutilizan los escenarios de generación/envío, repetición sin duplicados y recuperación de una alerta
+guardada que la corrida vuelve a evaluar, tanto con pronóstico como con respaldo SINCA: seis casos sobre
+PostgreSQL 16.16. Cada caso usa `crear_base_temporal`, verifica el nombre `sart_prueba_<identificador>` y
+`current_database()` antes de migrar o insertar, y aplica Alembic a esa URL temporal. Se comprueban nivel,
+zona, fechas, fuente, destinatarios, estado e intentos mediante conexiones nuevas después del comando.
+SMTP está bloqueado y el envío utiliza el transportador simulado de T4. Las seis bases temporales se
+eliminaron al terminar; no se escribió en `sart` ni en la base de demostración anterior.
+Resultado: 6 casos PostgreSQL y 67 pruebas relacionadas de SQLite aprobados; Ruff y `git diff --check`
+sin errores. No hubo cambios de producción. La preparación SMTP local quedó comprobada con Mailpit;
+su revisión visual personal sigue pendiente. No se amplían el aumento de nivel ni la recuperación de
+pendientes, ni se cierra la validación real de TC-12/TC-19.
+
+### SMTP local con Mailpit y revisión técnica (27/11/2026)
+
+Se preparó una base PostgreSQL nueva y aislada, distinta de `sart` y de la demo anterior, con datos
+exclusivamente sintéticos de Concepción. El comando ambiental real envió cuatro correos por SMTP local
+a Mailpit (1025; bandeja 8025): uno a jefatura y otro a subdirección para cada ejemplo.
+
+| Ejemplo | Fecha del dato | MP2,5 | Nivel |
+|---|---|---|---|
+| SINCA, observación de respaldo | 26/11/2026 | 85 µg/m³ | Alerta |
+| Open-Meteo, pronóstico | 28/11/2026 | 95 µg/m³ | Alerta |
+
+Se verificaron por API de Mailpit el contenido, la fuente, la aclaración no oficial y el enlace de acuse.
+Repetir cada comando inmediatamente después no creó correos ni notificaciones adicionales. Las cuatro
+notificaciones quedaron enviadas con un intento y sin confirmar. El backend de esta demo (8002) y el
+frontend (5175, proxy exclusivo a 8002) funcionan separados de los servicios anteriores; no se modificaron
+`.env`, Compose ni `vite.config.ts`. Los lanzadores y parámetros temporales permanecen fuera del repositorio.
+
+**La revisión visual y la confirmación personal de la usuaria siguen pendientes.** No se confirmó ningún
+acuse durante la preparación. La historia que habilitó el ejemplo de pronóstico es sintética: no valida
+la sensibilidad real de TC-12 ni el invierno 2025 de TC-19.
+
+Límites de la integración revisada: solo recupera alertas reevaluadas por la corrida; no versiona aumentos
+de nivel para la misma zona, fuente y día. Los intentos se consumen por notificación y no se reinician al
+repetir el comando. Según el comportamiento actual de T4, un fallo SMTP se guarda como `fallida` y se informa
+en el resumen, pero el comando devuelve 0: ese código por sí solo no acredita el envío. La idempotencia
+se prueba en ejecuciones secuenciales; no se afirma entrega única ante caídas entre SMTP y el commit o
+corridas simultáneas (riesgos de lectura, sin reproducción en esta revisión).
+
+La revisión añadió 23 casos: fallo SMTP persistido y límite total de intentos (1 y 3), fallo transitorio,
+recuperación tras corregir la URL del acuse, conservación de una fallida con intentos disponibles,
+agrupamiento por destinatario de varias zonas y envío de todos los niveles ambientales no normales.
+El archivo de integración reúne 42 casos, incluidos 10 sobre PostgreSQL temporal. No cambió producción.
+Suite backend completa: **545 aprobadas, 0 fallos y 9 omitidas**, con **22 pruebas de integración PostgreSQL
+aprobadas**. Ocho omisiones requieren datos reales ausentes y una es el SMTP opcional, no repetido porque
+Mailpit ya se comprobó. Cobertura de dominio y tareas: **93,3 %** (mínimo 70 %); Ruff y `git diff --check`
+sin errores. La ejecución bloqueó SMTP real y usó una base de control desechable además de las bases de
+los fixtures; no quedaron bases `sart_prueba_*`. No se repitió la suite web: no hay cambios en `web`.
+
+Tras `git fetch origin --prune`, `origin/main` sigue en `26ff32f` (ningún commit por integrar). Aparecieron
+las ramas remotas `rf-4/cobertura-comunas` y `rf-4/tc12-evaluacion`, todavía fuera de main y sin PR abierto
+asociado al revisar. La primera amplía los puntos Open-Meteo y ajusta la selección usada por TC-12; la
+segunda revisa el período evaluable y documenta una propuesta de muestra mínima. No se incorporaron.
+Coordinar su integración y repetir la regresión conjunta antes de declarar RF-4 validado en producción.
 
 ### Cifras verificadas
 
@@ -57,17 +315,27 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
 - TC-08 (28/11): 70 usuarios virtuales durante 300 s, con sesiones distintas, sobre `/auth/yo`, `/referencias`
   y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global de 207 ms
   (70, 88 y 305 ms por ruta, respectivamente). Arnés: `herramientas/pruebas_carga_tc08.mjs`.
-- Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
-  accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
-  Informes locales: `web/.lighthouseci/`. Sigue pendiente ejecutar el escenario de carga `vista-red`.
 - El arnés TC-08 ahora tiene un escenario `vista-red`: cada usuario virtual solicita `/red`, vuelve a validar su
   sesión con `/api/auth/yo` y carga referencias y centros por `/api/referencias` y `/api/centros/estado`.
   Esto mide la vista que presenta los datos de la red, no el envío de boletines por correo (RF-8/TC-18).
   Ejecutar `.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo` con la aplicación local en
-  `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`. Falta ejecutar los 300 s del nuevo flujo.
+  `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`.
+- Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
+  accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
+  Informes locales: `web/.lighthouseci/`. Sigue pendiente ejecutar el escenario de carga `vista-red`.
 - Preliminar de `vista-red` (29/11, 30 s, 70 sesiones únicas en Compose): 195 solicitudes exitosas, 125
   timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumple los
   umbrales; TC-08 sigue abierto y requiere diagnosticar la respuesta de la API antes de repetir los 300 s.
+- 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
+  quasi-Poisson da WAPE 14,90 %, precisión 0,709 y sensibilidad 0,652 en 2024 al 15/11/2026; la Binomial
+  Negativa, 14,74 %, 0,743 y 0,641; la semana anterior, 14,87 %, 0,683 y 0,681 (se mantiene el quasi-Poisson,
+  #60). Invierno 2025 sin información futura: precisión 0,31 y sensibilidad 0,50 (#62). RF-4 recibe un
+  pronóstico por comuna (4 series distintas en la grilla de Open-Meteo, #59); TC-12 no es evaluable todavía (#61).
+- 29/11, búsqueda de un modelo mejor (`docs/resultados/exploracion_modelos.md`, `mp25_alternativas.md`): en
+  demanda, el ensamble 0,6 × GLM + 0,4 × gradient boosting da WAPE 13,77 %, precisión 0,733 y sensibilidad 0,632
+  (supera al GLM y a la semana anterior; no está en el sistema todavía, #64). En MP2,5, el análisis de Open-Meteo
+  marcó 7 a 15 µg/m³ en los 7 días altos de 2024–2026 (Kingston: 51 a 63) y un modelo logístico propio cumple la
+  sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 
 ## Qué falta
 
@@ -76,10 +344,11 @@ Las tareas T1 a T12 están integradas. Queda:
 | Falta | IDs |
 |---|---|
 | Confirmar con el equipo la propuesta de T14 (#18, #22, #24, #34, #38, #40, #42) y pasarla al informe | T14 |
-| Elegir el proveedor del LLM para el boletín (#12); mientras, sale la plantilla con las mismas cifras | RF-8, TC-18 |
-| Backtest del historial con el invierno 2025: la corrida semanal todavía no sabe pronosticar semanas pasadas | RF-10, TC-19 |
-| Diagnosticar y repetir el escenario de carga `vista-red` durante 300 s (TC-08); TC-10 con 3 a 5 personas | TC-08, TC-10 |
-| Medir TC-12 cuando haya días de pronóstico de MP2,5 guardados; decidir qué hacer con las comunas sin pronóstico (Open-Meteo es un solo punto) | RF-4, TC-12 |
+| Probar el boletín con la clave real de Anthropic (`ANTHROPIC_API_KEY` en `.env`); sin ella sale la plantilla (#63) | RF-8, TC-18 |
+| TC-08 sobre el boletín y Lighthouse móvil con 4G; TC-10 con 3 a 5 personas | TC-08, TC-10 |
+| Medir TC-12 en el invierno 2027 con las emisiones que guarde el planificador; acordar el mínimo de días sobre 50 (#61) | RF-4, TC-12 |
+| Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
+| Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
 | Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
 | Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
 
@@ -124,7 +393,7 @@ En este orden, cada uno es una parte de `PASOS.md`:
 1. ~~**Parte 8 · Corrida semanal**~~ (hecha el 14/11).
 2. ~~**Parte 9 · Estado de los centros (RF-7)**~~ (hecha el 14/11).
 3. ~~**Parte 10 · Trabajo en equipo**~~ (hecha el 14/11): CI en `.github/workflows/ci.yml`, `CONTRIBUTING.md` y
-   el tablero `docs/tareas_equipo.md`. El código está en GitHub y la CI corre con cada push a `main` (en verde desde el 15/11). El 16/11 se sumó la
+   el tablero `docs/tareas_equipo.md`. El código está en GitHub y la CI corre con cada push a `main` (en verde desde el 15/11); desde el 16/11 `main` está protegida (PR revisado y CI en verde). El 16/11 se sumó la
    plantilla de pull request `.github/pull_request_template.md` (qué hace, IDs, cómo se probó, capturas y la lista
    de revisión con las reglas que no se negocian); la mencionan `CONTRIBUTING.md` (paso 6) y el `README.md`.
 
