@@ -1,4 +1,5 @@
-"""Reglas del alta de cuentas (RF-16, §5.1, RNF-S-1, RNF-S-2). Lógica pura: no toca la base de datos.
+"""Reglas del alta y del estado de las cuentas (RF-16, RF-9, §5.1, RNF-S-1, RNF-S-2). Lógica pura: no toca la
+base de datos.
 
 La versión vigente del texto de §5.3 y el largo mínimo de la contraseña se reciben como argumentos; vienen de
 ``config/parametros.yaml`` (sección ``cuentas``, RNF-M-4).
@@ -95,3 +96,21 @@ def validar_contrasena(contrasena: str, largo_minimo: int) -> None:
     """RNF-S-1: largo mínimo de ``cuentas.largo_minimo_contrasena``. Se usa al crear y al restablecer."""
     if len(contrasena) < largo_minimo:
         raise ErrorAltaCuenta(f"La contraseña debe tener al menos {largo_minimo} caracteres.")
+
+class ErrorEstadoCuenta(ValueError):
+    """La cuenta no admite ese cambio de estado (RF-9, #67). El mensaje se puede mostrar al administrador."""
+
+
+def revisar_suspension(*, ya_suspendida: bool, es_la_propia: bool) -> None:
+    """RF-9 (#67): el administrador no se suspende a sí mismo, así siempre queda uno activo; tampoco se
+    suspende dos veces, para no perder la fecha original de la suspensión."""
+    if es_la_propia:
+        raise ErrorEstadoCuenta("No puede suspender su propia cuenta.")
+    if ya_suspendida:
+        raise ErrorEstadoCuenta("La cuenta ya está suspendida.")
+
+
+def revisar_reactivacion(*, ya_suspendida: bool) -> None:
+    """RF-9 (#67): solo se reactiva una cuenta suspendida."""
+    if not ya_suspendida:
+        raise ErrorEstadoCuenta("La cuenta ya está activa.")
