@@ -13,20 +13,20 @@ qué se midió, las opciones y una recomendación. **El equipo elige**; después
 
 ## D1 · ¿Ensamble o GLM? (#64)
 
-Mismas 4.972 semanas-centro de prueba (33 centros, 2024 al 15/11/2026), todo calibrado con años anteriores a 2024
+Mismas 5.004 semanas-centro de prueba (33 centros, 2024 al 22/11/2026), todo calibrado con años anteriores a 2024
 (`docs/resultados/exploracion_modelos.md`):
 
 | Modelo | k | WAPE | Precisión | Sensibilidad | F1 | Cobertura 90 % |
 |---|---|---|---|---|---|---|
-| Ensamble 0,6 × GLM + 0,4 × gradient boosting | 0,1 | **13,77 %** | 0,733 | 0,632 | 0,679 | 93,5 % |
-| GLM quasi-Poisson (actual) | 0,4 | 14,90 % | 0,709 | 0,652 | 0,680 | 91,4 % |
-| Línea base: semana anterior | 0 | 14,87 % | 0,683 | 0,681 | 0,682 | 96,7 % |
+| Ensamble 0,6 × GLM + 0,4 × gradient boosting | 0,2 | **13,88 %** | 0,708 | 0,650 | 0,678 | 93,4 % |
+| GLM quasi-Poisson (actual) | 0,4 | 14,89 % | 0,709 | 0,652 | 0,680 | 91,4 % |
+| Línea base: semana anterior | 0 | 14,86 % | 0,681 | 0,681 | 0,681 | 96,6 % |
 
-- El ensamble pronostica mejor el número de consultas (−1,1 puntos de WAPE), pero **la alerta queda igual**:
-  F1 0,679 frente a 0,680. Cambia precisión por sensibilidad. Lo que el sistema comunica cada lunes es la alerta.
+- El ensamble pronostica mejor el número de consultas (−1,0 punto de WAPE), pero **la alerta queda igual**:
+  F1 0,678 frente a 0,680, con precisión y sensibilidad casi idénticas. Lo que el sistema comunica cada lunes es la alerta.
 - Pasarlo al sistema no es menor: scikit-learn en la imagen de Docker (hoy solo en el extra `analisis`), un
   `pronosticar_semana` nuevo, un intervalo propio (el del GLM sale de su varianza; el del ensamble habría que
-  construirlo y validarlo), k = 0,1 en el YAML, rehacer la regresión del backtest y las cifras de RNF-Q y TC-03/04/11.
+  construirlo y validarlo), k = 0,2 en el YAML, rehacer la regresión del backtest y las cifras de RNF-Q y TC-03/04/11.
 - El GLM es la ciencia aplicada declarada en CI-1 (cap. 4): coeficientes interpretables y supuestos explícitos. Con
   el ensamble, esa sección tendría que explicar también el gradient boosting.
 
@@ -36,15 +36,15 @@ ensamble como mejora futura, con la razón: mejora el conteo, no la alerta.
 ## D2 · ¿Se reformula TC-03? (#60)
 
 TC-03 pide «WAPE bajo la línea base». En WAPE el GLM empata con la semana anterior y el resultado depende del
-período: 14,90 % frente a 14,87 % con el panel al 15/11 (pierde por 0,03), y 14,91 % frente a 14,93 % en la
+período: 14,89 % frente a 14,86 % con los datos al 22/11 (pierde por 0,03), y 14,91 % frente a 14,93 % en la
 regresión del backtest (gana por 0,02). Donde sí se separa es en la alerta: el GLM cumple RNF-Q-2
-(precisión 0,709 ≥ 0,70) y la semana anterior no (0,683).
+(precisión 0,709 ≥ 0,70) y la semana anterior no (0,681).
 
 | Opción | Qué implica |
 |---|---|
 | A. Reformular (recomendada) | TC-03: «WAPE ≤ 15 % (RNF-Q-1) y la alerta cumple RNF-Q-2 (precisión ≥ 0,70 y sensibilidad ≥ 0,60), que la línea base “semana anterior” no cumple». Se declara el empate en WAPE con sus cifras |
 | B. Mantener TC-03 tal cual | Queda como «no cumplido por 0,03 puntos» con el panel al 15/11 y «cumplido» en la regresión: una prueba que cambia de resultado según el corte no sirve |
-| C. Adoptar el ensamble (D1) | TC-03 se cumpliría por 1,1 puntos, con todo el costo de D1 |
+| C. Adoptar el ensamble (D1) | TC-03 se cumpliría por 1,0 punto, con todo el costo de D1 |
 
 **Recomendación: A.** Es honesto con el empate y mide lo que el sistema hace.
 
