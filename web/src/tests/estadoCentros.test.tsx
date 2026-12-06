@@ -18,23 +18,20 @@ vi.mock('react-leaflet', async () => {
     MapContainer: ({ children }: { children: ReactNode }) =>
       React.createElement('div', { 'data-testid': 'mapa-centros' }, children),
     TileLayer: () => null,
-    CircleMarker: ({ children, center, pathOptions }: {
+    Marker: ({ children, position, icon, title }: {
       children: ReactNode
-      center: [number, number]
-      pathOptions: { fillColor: string }
+      position: [number, number]
+      icon: { options: { className: string } }
+      title: string
     }) => {
       const [abierto, setAbierto] = React.useState(false)
-      const [rotulo, popup] = React.Children.toArray(children)
       return React.createElement(
         'div',
-        { 'data-testid': 'marcador-centro', 'data-posicion': center.join(','), 'data-color': pathOptions.fillColor },
-        rotulo,
+        { 'data-testid': 'marcador-centro', 'data-posicion': position.join(','), 'data-icono': icon.options.className, title },
         React.createElement('button', { type: 'button', onClick: () => setAbierto(true) }, 'Abrir detalles'),
-        abierto ? popup : null,
+        abierto ? children : null,
       )
     },
-    Tooltip: ({ children, className }: { children: ReactNode; className?: string }) =>
-      React.createElement('span', { className }, children),
     Popup: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
     useMap: () => ({ fitBounds: vi.fn(), setView: vi.fn() }),
   }
@@ -229,10 +226,13 @@ describe('Red de centros con datos (RF-7)', () => {
     const marcadores = within(mapa).getAllByTestId('marcador-centro')
     expect(marcadores).toHaveLength(33)
     expect(marcadores[0]).toHaveAttribute('data-posicion', '-36.8,-73')
-    expect(marcadores[0]).toHaveAttribute('data-color', '#ad430c')
-    expect(within(mapa).getAllByText('Alerta', { selector: '.mapa-centros__rotulo' })).toHaveLength(11)
-    expect(within(mapa).getAllByText('Atención', { selector: '.mapa-centros__rotulo' })).toHaveLength(11)
-    expect(within(mapa).getAllByText('Normal', { selector: '.mapa-centros__rotulo' })).toHaveLength(11)
+    // RNF-U-1: el nivel va en la forma del punto y en el título del marcador, no solo en el color
+    expect(marcadores[0]).toHaveAttribute('data-icono', 'mapa-centros__punto mapa-centros__punto--alerta')
+    expect(marcadores[0]).toHaveAttribute('title', 'Centro 1: Alerta')
+    for (const [nivel, etiqueta] of [['alerta', 'Alerta'], ['atencion', 'Atención'], ['normal', 'Normal']]) {
+      expect(marcadores.filter((m) => m.getAttribute('data-icono')?.endsWith(`--${nivel}`))).toHaveLength(11)
+      expect(marcadores.filter((m) => m.getAttribute('title')?.endsWith(`: ${etiqueta}`))).toHaveLength(11)
+    }
     await userEvent.click(within(marcadores[0]!).getByRole('button', { name: 'Abrir detalles' }))
     expect(within(marcadores[0]!).getByText('Estación asignada: Kingston College')).toBeInTheDocument()
   })
