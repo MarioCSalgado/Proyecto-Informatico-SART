@@ -8,6 +8,7 @@ pueden sobrescribirlas). Los supuestos del dominio no van aquí, sino en ``confi
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,6 +39,8 @@ class Configuracion(BaseSettings):
     # Código MFA fijo para probar en local (pendientes #49). Solo vale con COOKIE_SEGURA=false: ver
     # codigo_mfa_desarrollo(). Nunca definirlo en producción.
     mfa_codigo_desarrollo: str | None = None
+    # «Hoy» simulado para la demo con datos reales (el DEIS publica con atraso): ver fecha_demo().
+    sart_fecha_demo: date | None = None
 
 
 def codigo_mfa_desarrollo(configuracion: Configuracion) -> str | None:
@@ -50,6 +53,16 @@ def codigo_mfa_desarrollo(configuracion: Configuracion) -> str | None:
     if configuracion.cookie_segura or not re.fullmatch(r"\d{6}", codigo):
         return None
     return codigo
+
+
+def fecha_demo(configuracion: Configuracion) -> date | None:
+    """El día simulado de la demo (``SART_FECHA_DEMO``), o ``None`` si no rige.
+
+    La web (RF-3 E2, RF-7) y la corrida semanal toman ese día como «hoy», para que una alerta pronosticada
+    con datos reales no aparezca como desactualizada. Igual que el código MFA fijo, solo rige con
+    ``COOKIE_SEGURA=false`` (local por http); en producción se ignora.
+    """
+    return None if configuracion.cookie_segura else configuracion.sart_fecha_demo
 
 
 def obtener_configuracion() -> Configuracion:

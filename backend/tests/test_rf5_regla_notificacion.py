@@ -3,6 +3,8 @@
 - Solo «ALERTA» genera notificación; «atención» se guarda y se muestra en la web (RF-7).
 - Por centro y semana: cada lunes con ALERTA sale su correo, con su propio acuse y escalamiento (RB-2).
 - Si se repite la corrida de la misma semana, solo se notifica si el nivel sube (atención → ALERTA).
+- Y no se emite otra alerta con el mismo nivel (pendientes #29, 05/12): la ya informada queda como se envió;
+  la que no se pudo informar pasa al pronóstico nuevo y conserva sus notificaciones fallidas (RF-5 E1).
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -12,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sart.db.alertas import alertas_por_notificar
-from sart.db.modelos import ConsultaSemanal, Medicion, Notificacion, Pronostico, Usuario
+from sart.db.modelos import Alerta, ConsultaSemanal, Medicion, Notificacion, Pronostico, Usuario
 from sart.db.umbrales import fijar_umbral_manual
 from sart.dominio.alerta_demanda import debe_notificarse
 from sart.dominio.roles import Rol
@@ -168,3 +170,48 @@ def test_otra_semana_con_alerta_es_una_alerta_nueva(sesion):
     assert alertas_por_notificar(sesion, 2026, 40) == []
     [nueva] = alertas_por_notificar(sesion, 2026, 41)
     assert nueva.centro_id == p.centro_id and nueva.id != alerta.id
+
+
+def _alertas_de(sesion, centro_id) -> list[Alerta]:
+    return sesion.scalars(select(Alerta).where(Alerta.centro_id == centro_id).order_by(Alerta.id)).all()
+
+
+def test_repetir_la_corrida_no_duplica_la_alerta_ya_informada(sesion):
+    """#29 (05/12): el historial (RF-10) muestra un solo aviso, con el pronóstico que se envió."""
+    p = _pronostico(sesion)
+    _fijar(sesion, p, 1, 2)
+    correr_semanal(sesion, fecha=LUNES)
+    [alerta] = alertas_por_notificar(sesion, 2026, 40)
+    _notificar(sesion, alerta)
+    enviado = alerta.pronostico_id
+
+    correr_semanal(sesion, fecha=LUNES)
+
+    assert [(a.id, a.pronostico_id) for a in _alertas_de(sesion, p.centro_id)] == [(alerta.id, enviado)]
+
+
+def test_repetir_tras_un_envio_fallido_reintenta_la_misma_alerta(sesion):
+    """RF-5 E1: la alerta que no se pudo informar pasa al pronóstico vigente y conserva su notificación."""
+    p = _pronostico(sesion)
+    _fijar(sesion, p, 1, 2)
+    correr_semanal(sesion, fecha=LUNES)
+    [alerta] = alertas_por_notificar(sesion, 2026, 40)
+    jefa = sesion.scalar(select(Usuario).where(Usuario.rol == Rol.JEFATURA))
+    sesion.add(Notificacion(alerta_id=alerta.id, usuario_id=jefa.id, estado=EstadoNotificacion.FALLIDA,
+                            fecha_envio=datetime.now(UTC), intentos=3))
+    sesion.commit()
+
+    correr_semanal(sesion, fecha=LUNES)
+
+    assert [a.id for a in _alertas_de(sesion, p.centro_id)] == [alerta.id]
+    assert [a.id for a in alertas_por_notificar(sesion, 2026, 40)] == [alerta.id]
+    assert sesion.get(Pronostico, alerta.pronostico_id).vigente
+
+
+def test_repetir_con_atencion_no_duplica_la_alerta(sesion):
+    p = _pronostico(sesion)
+    _fijar(sesion, p, p.valor * 0.9, p.valor * 10)
+    correr_semanal(sesion, fecha=LUNES)
+    correr_semanal(sesion, fecha=LUNES)
+
+    assert [a.nivel for a in _alertas_de(sesion, p.centro_id)] == ["atencion"]

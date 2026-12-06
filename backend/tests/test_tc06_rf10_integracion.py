@@ -177,9 +177,9 @@ def _comprobar_recorrido_principal(motor, cliente, demanda):
     assert resultado == {"correos_enviados": 1, "correos_fallidos": 0, "notificaciones": 1}
     [(destinatario, asunto, cuerpo)] = enviados
     assert destinatario == correo
-    assert "1 alerta(s)" in asunto
+    assert "1 alerta requiere atención" in asunto
     assert "Centro: SAR de integración" in cuerpo
-    assert "Pronóstico de consultas: 545.00" in cuerpo
+    assert "Pronóstico de consultas: 545" in cuerpo
     assert "Dotación sugerida: 3 profesionales" in cuerpo
     [token] = re.findall(r"https://sart\.prueba/acuse/([A-Za-z0-9_-]+)", cuerpo)
     with Session(motor) as sesion:
