@@ -37,7 +37,7 @@ from sart.tareas.notificaciones import Transportador, enviar_correo_smtp
 from sart.tareas.seguimiento import enviar_con_reintentos
 
 ACCION = "enviar_boletin"
-FUENTES = "Fuentes: DEIS (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo."
+FUENTES = "Fuentes: DEIS (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo (con datos de Copernicus)."
 
 
 def _clave(anio: int, semana: int, usuario: Usuario) -> str:

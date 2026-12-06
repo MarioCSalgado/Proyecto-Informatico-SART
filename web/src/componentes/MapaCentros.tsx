@@ -93,8 +93,8 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
           className="mapa-centros__lienzo"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <AjustarVista posiciones={posiciones} />
           {centrosConPosicion.map((estado) => {
