@@ -160,13 +160,35 @@ def _crear() -> int:
                     parametros["tablas_sin_datos"],
                 )
 
-                etapa = "cifrar, transferir y verificar respaldo en R2"
-                objeto_remoto = subir_respaldo(archivo)
+                objeto_remoto = None
+                borrados_remotos = []
 
-                etapa = "aplicar retención de respaldos remotos"
-                borrados_remotos = podar_respaldos_remotos(
-                    int(parametros["conservar"])
-                )
+
+                if parametros.get("externo", False):
+                    etapa = "cifrar, transferir y verificar respaldo en R2"
+
+                    try:
+                        objeto_remoto = subir_respaldo(archivo)
+                    except ErrorRespaldoExterno as error:
+                        if str(error).startswith("Falta configurar: R2_"):
+                            print(
+                                "ADVERTENCIA: faltan credenciales de R2. "
+                                "Se omitirá el respaldo externo y se "
+                                "conservará el respaldo local. "
+                                f"Detalle: {error}"
+                            )
+                        else:
+                            raise
+                    else:
+                        etapa = "aplicar retención de respaldos remotos"
+                        borrados_remotos = podar_respaldos_remotos(
+                            int(parametros["conservar"])
+                        )
+                else:
+                    print(
+                        "Almacenamiento externo desactivado: "
+                        "se conservará únicamente el respaldo local."
+                    )
 
                 etapa = "aplicar retención de respaldos locales"
                 borrados_locales = podar_respaldos(
@@ -189,7 +211,8 @@ def _crear() -> int:
         f"Respaldo local creado: {archivo} "
         f"({archivo.stat().st_size / 1e6:.2f} MB)."
     )
-    print(f"Respaldo externo verificado: {objeto_remoto}")
+    if objeto_remoto:
+        print(f"Respaldo externo verificado: {objeto_remoto}")
 
     if borrados_remotos:
         print(f"Respaldos remotos eliminados: {len(borrados_remotos)}.")

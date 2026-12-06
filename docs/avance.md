@@ -303,7 +303,9 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
 
 ### Respaldo externo de la base de datos · RNF-D-2 / TC-14 (06/12/2026) 
 
-Se implementó un mecanismo de respaldo externo utilizando Cloudflare R2, independiente del proveedor de PostgreSQL. Los respaldos se generan diariamente a las 04:30 (America/Santiago), se cifran mediante AES-256-GCM y se transfieren al almacenamiento remoto. La transferencia se verifica mediante tamaño y hash SHA-256.
+Se implementó un mecanismo de respaldo externo utilizando Cloudflare R2, independiente del proveedor de PostgreSQL. Los respaldos se generan diariamente a las 04:30 (America/Santiago), se cifran mediante AES-256-GCM y se transfieren al almacenamiento remoto. Se implementó un mecanismo de respaldo externo utilizando Cloudflare R2, independiente del proveedor de PostgreSQL. Los respaldos se generan diariamente a las 04:30 (America/Santiago), se cifran mediante AES-256-GCM y se transfieren al almacenamiento remoto.
+
+Durante la subida se comprueba que el tamaño del objeto remoto coincida con el archivo cifrado y que el metadato SHA-256 almacenado coincida con el hash calculado localmente. Esta comprobación del metadato no constituye una verificación independiente del contenido almacenado. Durante la descarga se calcula nuevamente el SHA-256 del archivo recibido y se compara con el metadato remoto. Además, AES-256-GCM permite verificar la autenticidad e integridad del contenido durante el descifrado.
 
 Se configuró una política de conservación de 14 respaldos, tanto locales como remotos. También se implementaron avisos ante fallos del proceso.
 
