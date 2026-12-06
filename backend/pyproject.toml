@@ -24,6 +24,8 @@ dependencies = [
     "scipy>=1.13",
     "statsmodels>=0.14",
     "anthropic>=2.0",  # boletín con Claude Haiku 5.5 (RF-8, pendientes #63); sin clave sale la plantilla
+    "boto3>=1.35",
+    "cryptography>=43.0",
 ]
 
 [project.optional-dependencies]
