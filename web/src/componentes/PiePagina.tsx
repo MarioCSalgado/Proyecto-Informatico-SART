@@ -12,6 +12,11 @@ export function PiePagina() {
       <p className="pie__datos">
         SART · Gran Concepción{import.meta.env.DEV && ' · '}<AvisoEntorno />
       </p>
+      {/* Atribuciones que exigen las licencias de cada fuente: docs/licencias_fuentes.md */}
+      <p className="pie__datos">
+        Fuentes: DEIS-MINSAL (CC BY-NC), establecimientos MINSAL (CC0), SINCA-MMA (datos preliminares),
+        Open-Meteo con datos de Copernicus (CC BY 4.0) y OpenStreetMap (ODbL) · uso no comercial
+      </p>
     </footer>
   )
 }

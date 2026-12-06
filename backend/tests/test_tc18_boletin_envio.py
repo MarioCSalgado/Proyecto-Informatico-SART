@@ -168,7 +168,7 @@ def test_tc18_cada_jefatura_recibe_solo_sus_centros_y_el_subdirector_la_red(red)
     [(_, _, sara)] = buzon.para("sara@sart.prueba")
     assert "De 2 centros: 1 en ALERTA" in sara
     assert "SAPU Viejo" not in sara and "999" not in sara  # pronóstico desactualizado: no entra
-    assert "CC BY-NC" in sara
+    assert "CC BY-NC" in sara and "Copernicus" in sara  # atribución de Open-Meteo (docs/licencias_fuentes.md)
 
 
 def test_tc18_no_se_manda_dos_veces_la_misma_semana(red):
