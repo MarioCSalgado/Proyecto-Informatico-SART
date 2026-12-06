@@ -7,6 +7,7 @@ import smtplib
 from collections.abc import Callable
 from datetime import UTC, datetime
 from email.message import EmailMessage
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +23,8 @@ from sart.db.modelos import (
     Usuario,
     Zona,
 )
+from sart.dominio.alerta_demanda import ETIQUETAS_NIVEL, cifra
+from sart.dominio.mp25 import niveles_mp25
 from sart.dominio.valores import EstadoNotificacion, TipoAlerta
 from sart.parametros import cargar_parametros
 
@@ -53,12 +56,26 @@ def enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str) -> None:
         servidor.send_message(mensaje)
 
 
-def _detalle_alerta(sesion: Session, alerta: Alerta) -> list[str]:
-    """Construye el detalle del correo sin recalcular pronósticos ni dotaciones."""
+def nivel_y_emision(alerta: Alerta, parametros: dict) -> tuple[str, str]:
+    """El nivel con la etiqueta de RF-7 (RNF-U-1) y la hora de emisión en ``zona_horaria``."""
+    if alerta.tipo == TipoAlerta.DEMANDA:
+        nivel = ETIQUETAS_NIVEL[alerta.nivel]
+    else:
+        nivel = {n.clave: n.nombre for n in niveles_mp25(parametros["mp25_niveles"])}[alerta.nivel]
+    emision = alerta.fecha_emision
+    if emision.tzinfo is None:  # SQLite (pruebas) devuelve la hora sin zona; se guarda en UTC
+        emision = emision.replace(tzinfo=UTC)
+    return nivel, f"{emision.astimezone(ZoneInfo(parametros['zona_horaria'])):%d/%m/%Y %H:%M}"
+
+
+def _detalle_alerta(sesion: Session, alerta: Alerta, parametros: dict) -> list[str]:
+    """Construye el detalle del correo sin recalcular pronósticos ni dotaciones. Cifras en formato chileno y
+    hora de ``zona_horaria``: es lo que lee la jefatura."""
+    nivel, emision = nivel_y_emision(alerta, parametros)
     lineas = [
         f"Tipo: {alerta.tipo.value}",
-        f"Nivel: {alerta.nivel}",
-        f"Emitida: {alerta.fecha_emision.isoformat()}",
+        f"Nivel: {nivel}",
+        f"Emitida: {emision}",
     ]
 
     if alerta.tipo == TipoAlerta.DEMANDA:
@@ -70,21 +87,22 @@ def _detalle_alerta(sesion: Session, alerta: Alerta) -> list[str]:
 
         if pronostico:
             lineas.extend([
-                f"Pronóstico de consultas: {pronostico.valor:.2f}",
+                f"Pronóstico de consultas: {cifra(pronostico.valor)}",
                 (
                     "Intervalo del pronóstico: "
-                    f"{pronostico.limite_inferior:.2f} – "
-                    f"{pronostico.limite_superior:.2f}"
+                    f"{cifra(pronostico.limite_inferior)} – "
+                    f"{cifra(pronostico.limite_superior)}"
                 ),
             ])
 
             dotacion = sesion.get(DotacionSugerida, pronostico.id)
             if dotacion:
+                plural = "" if dotacion.profesionales == 1 else "es"
                 lineas.append(
-                    f"Dotación sugerida: {dotacion.profesionales} profesionales"
+                    f"Dotación sugerida: {dotacion.profesionales} profesional{plural}"
                 )
                 lineas.append(
-                    f"Espera media estimada: {dotacion.espera_media_min:.1f} minutos"
+                    f"Espera media estimada: {cifra(dotacion.espera_media_min, 1)} minutos"
                 )
 
     elif alerta.tipo == TipoAlerta.AMBIENTAL:
@@ -136,8 +154,9 @@ def notificar_alertas(
     Las que ya fueron enviadas o confirmadas no se duplican.
     El llamador es responsable de confirmar la transacción con commit().
     """
+    parametros = cargar_parametros()
     if max_intentos is None:
-        max_intentos = int(cargar_parametros()["notificaciones"]["reintentos_envio"])
+        max_intentos = int(parametros["notificaciones"]["reintentos_envio"])
     if max_intentos < 1:
         raise ValueError("notificaciones.reintentos_envio debe ser al menos 1")
 
@@ -186,7 +205,7 @@ def notificar_alertas(
         ]
 
         for alerta, notificacion in avisos:
-            lineas.extend(_detalle_alerta(sesion, alerta))
+            lineas.extend(_detalle_alerta(sesion, alerta, parametros))
             lineas.extend([
                 f"Acuse de recibo: {base}/acuse/{notificacion.token_acuse}",
                 "",
@@ -194,7 +213,11 @@ def notificar_alertas(
                 "",
             ])
 
-        asunto = f"SART: {len(avisos)} alerta(s) requieren atención"
+        asunto = (
+            "SART: 1 alerta requiere atención"
+            if len(avisos) == 1
+            else f"SART: {len(avisos)} alertas requieren atención"
+        )
         cuerpo = "\n".join(lineas)
 
         exito = False

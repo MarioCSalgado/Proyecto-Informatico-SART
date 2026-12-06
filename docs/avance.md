@@ -345,6 +345,15 @@ La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 - TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
   solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
+- Demo E5 (05/12): ensayo completo con datos reales en una copia de `sart_real` (umbral bajado en vivo, corrida
+  `--fecha`, correo en Mailpit, acuse y historial). Arreglos que salieron del ensayo (rama
+  `fix/correo-y-alerta-repetida`): el correo de RF-5 muestra cifras en formato chileno, la hora de Chile, el nivel
+  con la etiqueta de RF-7 («ALERTA») y singular o plural; y repetir la corrida no duplica la alerta en el historial
+  (pendientes #29).
+  En el ensayo en el navegador, «Mi centro» decía «Pronóstico desactualizado» justo después de la alerta (la
+  corrida simulaba el lunes y la web usaba el día real): `SART_FECHA_DEMO` fija el mismo «hoy» para la web y la
+  corrida, solo en local (como el código MFA de desarrollo) y avisado en `/salud`. El texto de la alerta ya no
+  dice «percentil 90» cuando el umbral lo fijó el administrador (RF-9).
 - 05/12, licencias de las fuentes (`docs/licencias_fuentes.md`, para el capítulo de ética): DEIS urgencias
   CC BY-NC, establecimientos CC0, SINCA sin licencia publicada (datos preliminares), Open-Meteo CC BY 4.0 con la
   API gratuita solo no comercial, OpenStreetMap ODbL. Se agregó Copernicus a las citas del CSV y del boletín, un
