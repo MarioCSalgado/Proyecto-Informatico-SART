@@ -15,6 +15,7 @@ import yaml
 from sart.configuracion import RAIZ_REPOSITORIO, obtener_configuracion
 
 RUTA_POR_DEFECTO = RAIZ_REPOSITORIO / "config" / "parametros.yaml"
+_CARGADOR_SEGURO = getattr(yaml, "CSafeLoader", None) or yaml.SafeLoader
 
 SECCIONES_OBLIGATORIAS = (
     "zona_horaria",
@@ -61,7 +62,7 @@ def cargar_parametros(ruta: str | Path | None = None) -> dict[str, Any]:
         raise ErrorParametros(f"No existe el archivo de parámetros: {ruta}")
     try:
         with ruta.open(encoding="utf-8") as archivo:
-            datos = yaml.safe_load(archivo)
+            datos = yaml.load(archivo, Loader=_CARGADOR_SEGURO)
     except yaml.YAMLError as error:
         raise ErrorParametros(f"{ruta} no es un YAML válido: {error}") from error
     if not isinstance(datos, dict):

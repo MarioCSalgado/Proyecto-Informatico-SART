@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Cookie, Depends, HTTPException, status
 from sqlalchemy import Engine
@@ -18,6 +18,7 @@ from sart.api.tokens import NOMBRE_COOKIE, TokenInvalido, leer_token, secreto_va
 from sart.configuracion import obtener_configuracion
 from sart.db.modelos import Usuario
 from sart.db.sesion import SinBaseDeDatos, crear_motor, url_base_de_datos
+from sart.db.supuestos import parametros_vigentes
 from sart.dominio.roles import Rol
 
 SIN_SESION = HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión no iniciada o vencida.")
@@ -38,6 +39,13 @@ def obtener_sesion_db() -> Iterator[Session]:
 
 
 SesionDB = Annotated[Session, Depends(obtener_sesion_db)]
+
+
+def obtener_parametros_vigentes(sesion: SesionDB) -> dict[str, Any]:
+    return parametros_vigentes(sesion)
+
+
+ParametrosVigentes = Annotated[dict[str, Any], Depends(obtener_parametros_vigentes)]
 
 
 def secreto_jwt() -> str:

@@ -312,6 +312,20 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   precisión 0,717 y sensibilidad 0,653; cobertura 91,0 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la
   precisión (pendientes #58).
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
+- TC-08 (28/11): 70 usuarios virtuales durante 300 s, con sesiones distintas, sobre `/auth/yo`, `/referencias`
+  y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global de 207 ms
+  (70, 88 y 305 ms por ruta, respectivamente). Arnés: `herramientas/pruebas_carga_tc08.mjs`.
+- El arnés TC-08 ahora tiene un escenario `vista-red`: cada usuario virtual solicita `/red`, vuelve a validar su
+  sesión con `/api/auth/yo` y carga referencias y centros por `/api/referencias` y `/api/centros/estado`.
+  Esto mide la vista que presenta los datos de la red, no el envío de boletines por correo (RF-8/TC-18).
+  Ejecutar `.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo` con la aplicación local en
+  `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`.
+- Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
+  accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
+  Informes locales: `web/.lighthouseci/`. Sigue pendiente ejecutar el escenario de carga `vista-red`.
+- Preliminar de `vista-red` (29/11, 30 s, 70 sesiones únicas en Compose): 195 solicitudes exitosas, 125
+  timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumple los
+  umbrales; TC-08 sigue abierto y requiere diagnosticar la respuesta de la API antes de repetir los 300 s.
 - 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
   quasi-Poisson da WAPE 14,90 %, precisión 0,709 y sensibilidad 0,652 en 2024 al 15/11/2026; la Binomial
   Negativa, 14,74 %, 0,743 y 0,641; la semana anterior, 14,87 %, 0,683 y 0,681 (se mantiene el quasi-Poisson,
@@ -322,8 +336,6 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   (supera al GLM y a la semana anterior; no está en el sistema todavía, #64). En MP2,5, el análisis de Open-Meteo
   marcó 7 a 15 µg/m³ en los 7 días altos de 2024–2026 (Kingston: 51 a 63) y un modelo logístico propio cumple la
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
-- TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
-  solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
 
 ## Qué falta
 
