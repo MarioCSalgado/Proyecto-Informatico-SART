@@ -1,6 +1,6 @@
 # SART · imagen del backend (RNF-P-1): la API y el planificador usan la misma imagen.
 # Se construye desde la raíz del repositorio: docker compose build (contexto ".", ver docker-compose.yml).
-# trixie trae el cliente de PostgreSQL 17, que respalda y restaura la base 16 (RNF-D-2, sart.respaldo).
+# trixie trae el cliente de PostgreSQL 16, que respalda y restaura la base 16 (RNF-D-2, sart.respaldo).
 FROM python:3.12-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
