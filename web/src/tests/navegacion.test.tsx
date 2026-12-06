@@ -87,4 +87,11 @@ describe('encabezado', () => {
 
     expect(await screen.findByText(/no reemplaza el criterio clínico/)).toBeInTheDocument()
   })
+
+  it('el pie cita las fuentes con sus licencias (docs/licencias_fuentes.md)', async () => {
+    abrir('/mi-centro', 'Jefatura')
+
+    const fuentes = await screen.findByText(/DEIS-MINSAL \(CC BY-NC\)/)
+    expect(fuentes).toHaveTextContent(/SINCA-MMA.*Open-Meteo.*Copernicus.*OpenStreetMap.*uso no comercial/)
+  })
 })

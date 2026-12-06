@@ -331,6 +331,8 @@ La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior
   precisión 0,717 y sensibilidad 0,653; cobertura 91,0 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la
   precisión (pendientes #58).
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
+- Rollback de Docker (02/12, `docs/resultados/tc13_rollback.md`): de `e3193f6` a `bca21de`, bajando la migración
+  0009, en 59 s con caché y 243 s sin caché (≤ 10 min), sin perder filas (TC-13).
 - 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
   quasi-Poisson da WAPE 14,90 %, precisión 0,709 y sensibilidad 0,652 en 2024 al 15/11/2026; la Binomial
   Negativa, 14,74 %, 0,743 y 0,641; la semana anterior, 14,87 %, 0,683 y 0,681 (se mantiene el quasi-Poisson,
@@ -343,6 +345,10 @@ La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
 - TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
   solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
+- 05/12, licencias de las fuentes (`docs/licencias_fuentes.md`, para el capítulo de ética): DEIS urgencias
+  CC BY-NC, establecimientos CC0, SINCA sin licencia publicada (datos preliminares), Open-Meteo CC BY 4.0 con la
+  API gratuita solo no comercial, OpenStreetMap ODbL. Se agregó Copernicus a las citas del CSV y del boletín, un
+  pie con las fuentes y sus licencias en todas las pantallas, y el mapa sigue la política de teselas de OSM.
 
 ## Qué falta
 
@@ -356,7 +362,6 @@ Las tareas T1 a T12 están integradas. Queda:
 | Medir TC-12 en el invierno 2027 con las emisiones que guarde el planificador; acordar el mínimo de días sobre 50 (#61) | RF-4, TC-12 |
 | Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
 | Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
-| Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
 | Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
 
 Cada fila está detallada en `docs/tareas_equipo.md` y `docs/pendientes_informe.md`.
