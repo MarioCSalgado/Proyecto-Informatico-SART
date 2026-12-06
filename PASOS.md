@@ -173,13 +173,14 @@ Orden de trabajo:
 ## Parte 6 · Prueba de regresión del modelo
 
 > **Hecha (14/11): reproduce todas las cifras con el panel del notebook (`datos/procesados/panel_semanal.parquet`). Opción C del modelo. Quedan pendientes las rutas del notebook (ver la parte 8).**
+> **04/12: cifras actualizadas al panel regenerado con la señal viral corregida (pendientes #58).**
 
 - Migra el ajuste del GLM quasi-Poisson y la predicción a `sart/dominio`.
 - Agrega una prueba de regresión del backtest 2024–2026 con los datos reales de `datos/`. Debe reproducir:
   - WAPE 14,9 %;
-  - con k = 0: precisión 0,85 y sensibilidad 0,48;
-  - con k = 0,4: precisión 0,73 y sensibilidad 0,66;
-  - línea base «semana anterior»: precisión 0,69 y sensibilidad 0,68.
+  - con k = 0: precisión 0,84 y sensibilidad 0,48;
+  - con k = 0,4: precisión 0,71 y sensibilidad 0,66;
+  - línea base «semana anterior»: precisión 0,68 y sensibilidad 0,68.
 - Si no da igual, explícame la diferencia antes de cambiar nada.
 - Marca la prueba para que se salte cuando `datos/` no esté (en CI solo hay `datos/prueba/`).
 
