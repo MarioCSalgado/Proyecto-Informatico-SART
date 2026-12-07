@@ -537,3 +537,95 @@ def test_un_correo_por_usuario_solo_con_sus_centros(motor_memoria):
         assert "Centro: Centro A" not in por_destinatario["jefatura.b@test.cl"]
         assert "Centro: Centro A" in por_destinatario["subdirector@test.cl"]
         assert "Centro: Centro B" in por_destinatario["subdirector@test.cl"]
+
+# ---------------------------------------------------------------------------
+# Cuentas suspendidas (RF-9, pendientes #68): solo cuentas activas reciben alertas
+# ---------------------------------------------------------------------------
+SUSPENSION = datetime(2026, 11, 16, 9, tzinfo=UTC)
+
+
+def _alerta_demanda(sesion, centro) -> Alerta:
+    alerta = Alerta(
+        tipo=TipoAlerta.DEMANDA,
+        nivel="alerta",
+        fecha_emision=datetime.now(UTC),
+        mensaje="ALERTA",
+        centro_id=centro.id,
+        pronostico_id=_crear_pronostico(sesion, centro).id,
+    )
+    sesion.add(alerta)
+    sesion.flush()
+    return alerta
+
+
+def test_rf5_la_jefatura_suspendida_no_es_destinataria(motor_memoria):
+    with Session(motor_memoria) as sesion:
+        _, _, centro_a, _, jefatura_a, _, subdirector = _crear_estructura(sesion)
+        alerta = _alerta_demanda(sesion, centro_a)
+        jefatura_a.suspendida_en = SUSPENSION
+        sesion.flush()
+
+        assert destinatarios_de_alerta(sesion, alerta) == [subdirector]
+
+
+def test_rf5_el_subdirector_suspendido_no_es_destinatario(motor_memoria):
+    with Session(motor_memoria) as sesion:
+        _, _, centro_a, _, jefatura_a, _, subdirector = _crear_estructura(sesion)
+        alerta = _alerta_demanda(sesion, centro_a)
+        subdirector.suspendida_en = SUSPENSION
+        sesion.flush()
+
+        assert destinatarios_de_alerta(sesion, alerta) == [jefatura_a]
+
+
+def test_rf5_no_se_envia_correo_ni_se_registra_aviso_a_la_cuenta_suspendida(motor_memoria):
+    from sart.tareas.notificaciones import notificar_alertas
+
+    correos = []
+    with Session(motor_memoria) as sesion:
+        _, _, centro_a, _, jefatura_a, _, _ = _crear_estructura(sesion)
+        alerta = _alerta_demanda(sesion, centro_a)
+        jefatura_a.suspendida_en = SUSPENSION
+        sesion.flush()
+
+        notificar_alertas(
+            sesion, [alerta], url_base="http://localhost", transportador=lambda d, a, c: correos.append(d)
+        )
+
+        assert correos == ["subdirector@test.cl"]
+        assert sesion.scalars(
+            select(Notificacion).where(Notificacion.usuario_id == jefatura_a.id)
+        ).all() == []
+
+
+def test_rf5_la_fallida_de_una_cuenta_suspendida_no_se_reintenta(motor_memoria):
+    from sart.dominio.valores import EstadoNotificacion
+    from sart.tareas.notificaciones import notificar_alertas
+
+    correos = []
+    with Session(motor_memoria) as sesion:
+        _, _, centro_a, _, jefatura_a, _, _ = _crear_estructura(sesion)
+        alerta = _alerta_demanda(sesion, centro_a)
+        sesion.add(
+            Notificacion(
+                alerta_id=alerta.id,
+                usuario_id=jefatura_a.id,
+                estado=EstadoNotificacion.FALLIDA,
+                fecha_envio=datetime.now(UTC),
+                intentos=1,
+            )
+        )
+        jefatura_a.suspendida_en = SUSPENSION
+        sesion.flush()
+
+        notificar_alertas(
+            sesion,
+            [alerta],
+            url_base="http://localhost",
+            transportador=lambda d, a, c: correos.append(d),
+            max_intentos=3,
+        )
+
+        assert "jefatura.a@test.cl" not in correos
+        fallida = sesion.scalar(select(Notificacion).where(Notificacion.usuario_id == jefatura_a.id))
+        assert fallida.estado is EstadoNotificacion.FALLIDA and fallida.intentos == 1

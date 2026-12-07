@@ -636,6 +636,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   legend { padding: 0 6px; color: var(--texto-titulo); font-weight: 600; }
 }
 .casillas__opcion { display: flex; align-items: center; gap: 10px; min-height: 32px; input { width: 18px; height: 18px; } }
+/* Estado de la cuenta (RF-9, pendientes #67): con texto, no solo color (RNF-U-1); colores neutros, para no
+   confundirlo con los niveles de alerta */
+.etiqueta-estado {
+  display: inline-flex; align-items: center; padding: 2px 10px; border: 1px solid; border-radius: var(--radio-pildora);
+  font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+}
+.etiqueta-estado--activa { background: var(--lavado-teal); border-color: var(--teal-claro); color: var(--teal-texto); }
+.etiqueta-estado--suspendida {
+  background: var(--superficie-suave); border-color: var(--borde-fuerte); border-style: dashed; color: var(--texto-medio);
+}
+.tabla__fila--suspendida th { color: var(--texto-medio); }
+.aviso-suspension {
+  margin-top: 16px;
+  ul { margin: 6px 0 8px; padding-left: 20px; }
+  p { margin: 0; }
+}
 .finalidad p { margin: 6px 0 10px; }
 .finalidad__titulo { font-size: 1rem; color: var(--texto-titulo); }
 .acciones { display: flex; flex-wrap: wrap; gap: 16px; }

@@ -7,6 +7,8 @@
 - Administradores: MFA con código TOTP (RNF-S-1). Con correo y clave correctos pero sin código, la respuesta
   es ``{"mfa_requerido": true}`` sin cookie; la web pide el código y reenvía todo. Sin MFA activado: 403.
   Tras ``mfa.intentos_maximos`` códigos malos, la cuenta se bloquea ``mfa.bloqueo_minutos`` (429).
+- Cuenta suspendida (RF-9, pendientes #69): con la clave correcta, 403 y sin cookie, antes de revisar el MFA
+  para no gastar intentos; con la clave incorrecta, el mismo 401 de siempre.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ MFA_NO_ACTIVADO = (
     "Pida que se active con: python -m sart.cuentas activar-mfa"
 )
 CODIGO_INCORRECTO = "Código de verificación incorrecto."
+CUENTA_SUSPENDIDA = "Su cuenta está suspendida. Contacte al administrador del sistema."
 
 # Nombres de rol tal como los usa la web (web/src/auth/permissions.ts)
 ETIQUETA_ROL = {Rol.JEFATURA: "Jefatura", Rol.SUBDIRECTOR: "Subdirector", Rol.ADMINISTRADOR: "Administrador"}
@@ -86,6 +89,8 @@ def iniciar_sesion(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, CREDENCIALES_INCORRECTAS)
     if not verificar(usuario.hash_contrasena, datos.contrasena):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, CREDENCIALES_INCORRECTAS)
+    if not usuario.activa:  # RF-9 (#69): después de la clave, así no revela el estado a quien no la conoce
+        raise HTTPException(status.HTTP_403_FORBIDDEN, CUENTA_SUSPENDIDA)
     if necesita_rehash(usuario.hash_contrasena):
         usuario.hash_contrasena = hashear(datos.contrasena)
         sesion.commit()
