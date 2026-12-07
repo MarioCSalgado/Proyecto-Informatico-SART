@@ -104,3 +104,20 @@ en `correo-prueba:1025`. Para usar ese SMTP desde el backend nativo, configura `
 `DATABASE_URL` debe apuntar a `127.0.0.1:25432/sart_demo_readme`, con las credenciales propias de ese clon.
 En una demo local, deja vacías las credenciales R2 y configura `respaldo.externo: false` antes de construir.
 Este ejemplo separa recursos locales; no incorpora las guardas adicionales usadas en la validación 1.2.
+
+## Revisión pendiente del README tras actualizar main
+
+El 07/12/2026 se incorporó `origin/main` en `7ba2602` a `docs/manuales-sart`, sin conflictos, mediante el
+commit de integración `215ca0e`. Se conserva el commit documental `aa0c951`. No se repitieron instalaciones ni se
+intervinieron servicios: los resultados anteriores corresponden a `d65f117`, no acreditan los cambios nuevos.
+
+| Cambio incorporado | Revisión documental necesaria |
+|---|---|
+| Suspensión y reactivación de cuentas; migración `0010` | El comando `alembic upgrade head` sigue siendo correcto. Los registros de validación en `0009` son evidencia histórica; queda comprobar la nueva migración y el rechazo de cuentas suspendidas en el entorno aislado de esta documentación antes de ampliar su validación. |
+| `SART_FECHA_DEMO` y herramienta `iniciar_demo.bat` | Distinguir la demo sintética del README del ensayo basado en `sart_real`. La herramienta presupone una base real y recrea `sart_ensayo`, puede cerrar procesos y vaciar Mailpit; no presentarla como instalación inicial ni ejecutarla sobre servicios habituales. Los avisos de antigüedad pueden variar si se configura una fecha simulada. |
+| Prevención de alertas repetidas y nuevos correos | Revisar el texto sobre repetir la demo y las capturas futuras. Evitar afirmar idempotencia de toda la preparación: siguen generándose versiones de pronóstico y registros de ejecución. |
+| Cambios visuales de mapa, acuses y usuarios | Actualizar las futuras capturas sobre la versión integrada. La validación HTTP previa no sustituye una comprobación visual de estas pantallas. |
+
+No se detectó una instrucción del README que impida continuar la redacción. Se conserva sin cambios hasta
+la revisión final. La redacción del manual de usuario está completa, pero sus capturas, comprobaciones
+visuales y revisión por otro integrante siguen pendientes para la fase 5.
