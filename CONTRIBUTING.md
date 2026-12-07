@@ -3,32 +3,12 @@
 Guía para el equipo. Lo que el sistema debe hacer está en `docs/especificacion/` (no se edita a mano); qué está
 hecho y qué falta, en `docs/avance.md`; las tareas para tomar, en `docs/tareas_equipo.md`.
 
-## 1. Instalación (unos 10 minutos)
+## 1. Instalación
 
-Requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/), Python 3.12 con
-[uv](https://docs.astral.sh/uv/) y Node 22 o superior.
-
-```bash
-cp .env.example .env                 # cambiar la clave de PostgreSQL y el JWT_SECRET (instrucciones en el archivo)
-docker compose up -d db              # PostgreSQL 16
-docker compose exec db pg_isready    # «accepting connections»
-
-cd backend
-uv venv --python 3.12 .venv && uv pip install -e ".[dev]"
-.venv/Scripts/python -m alembic upgrade head        # en Linux/macOS: .venv/bin/python
-.venv/Scripts/python -m sart.demo preparar             # datos de prueba, pronóstico y cuentas demo (ver README)
-.venv/Scripts/python -m uvicorn sart.api.app:app --port 8000
-
-cd ../web
-npm install
-npm run dev                          # http://localhost:5173
-```
-
-Para entrar, las cuentas demo del `README.md` (las mismas del video): por ejemplo `jefatura.capturas@demo.sart`
-con la clave `demo-WYDVvVkcQmq_jO4I`; el administrador `admin@demo.sart` pide además el código `123456`.
-
-Si el puerto 5432 está ocupado, en `.env` usar `POSTGRES_PORT=5433` y `:5433` en `DATABASE_URL`. Más comandos en
-`CLAUDE.md` (sección «Comandos») y en el `README.md`.
+Sigue el [README](README.md) para configurar el entorno, elegir Docker o ejecución nativa y preparar, si
+corresponde, la demostración. Para modificar y probar el código, utiliza la modalidad nativa con las dependencias
+de desarrollo. Los comandos siguientes usan `.venv/Scripts/python` en Windows; en Linux/macOS, usa
+`.venv/bin/python`.
 
 ## 2. Flujo de trabajo
 
