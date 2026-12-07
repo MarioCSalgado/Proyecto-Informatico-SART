@@ -491,11 +491,17 @@ def test_rf3_migracion_aditiva_y_restricciones(crear_base_temporal):
         with motor.connect() as conexion:
             assert conexion.scalar(text("SELECT current_database()")) == destino.database
         config = config_migracion(url)
-        command.upgrade(config, "0008")
-        [centro] = _preparar(motor, manuales=(0,))
+        # Los datos se crean con el esquema actual y luego se baja a la 0008: el ORM siempre refleja la última
+        # migración, así que no puede insertar en una base que se quedó en la 0008 (la 0010 agrega una
+        # columna a usuario). La prueba sigue verificando que la 0009 sube y baja sin tocar esos datos.
         command.upgrade(config, "head")
+        [centro] = _preparar(motor, manuales=(0,))
+        command.downgrade(config, "0008")
         with Session(motor) as s:
             anterior = umbral_vigente(s, centro).id
+        command.upgrade(config, "head")
+        with Session(motor) as s:
+            assert umbral_vigente(s, centro).id == anterior
             assert _numero(s, CicloAnualUmbrales) == 0
             s.add(
                 CicloAnualUmbrales(

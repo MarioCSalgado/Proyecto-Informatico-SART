@@ -245,3 +245,81 @@ def test_tc06_sin_subdirector_no_se_marca_escalada(red):
     resultado = _correr(red, 48, Buzon())
     assert resultado["sin_subdirector"] == 1
     assert _de(red, "jefa@sart.prueba").estado is E.ENVIADA  # queda pendiente para la próxima corrida
+
+# ---------------------------------------------------------------------------
+# Cuentas suspendidas (RF-9, pendientes #68)
+# ---------------------------------------------------------------------------
+SUSPENSION = datetime(2026, 11, 16, 9, tzinfo=UTC)
+
+
+def _suspender(motor, correo: str) -> None:
+    with Session(motor) as sesion:
+        sesion.scalar(select(Usuario).where(Usuario.correo == correo)).suspendida_en = SUSPENSION
+        sesion.commit()
+
+
+def test_rf15_jefatura_suspendida_no_recibe_el_reenvio_y_se_escala_sin_esperar(red):
+    _suspender(red, "jefa@sart.prueba")
+    buzon = Buzon()
+
+    resultado = _correr(red, horas=2, buzon=buzon)  # mucho antes de las 24 h y de las 48 h
+
+    assert buzon.para("jefa@sart.prueba") == []
+    [(_, _, cuerpo)] = buzon.para("sub@sart.prueba")
+    assert "Jefa Lorenzo Arenas (cuenta suspendida)" in cuerpo
+    assert "o porque la cuenta de la jefatura está suspendida" in cuerpo  # no dice que pasaron 48 h
+    assert resultado["escaladas"] == 1 and resultado["reenviadas"] == 0
+    assert _de(red, "jefa@sart.prueba").estado is E.ESCALADA
+    assert "escalar_notificacion" in _acciones(red)
+
+
+def test_rf15_la_escalada_de_una_suspendida_no_se_repite(red):
+    _suspender(red, "jefa@sart.prueba")
+    _correr(red, horas=2, buzon=Buzon())
+    buzon = Buzon()
+
+    _correr(red, horas=3, buzon=buzon)
+
+    assert buzon.enviados == []
+
+
+def test_rf15_jefatura_activa_sigue_la_regla_de_siempre(red):
+    """Control: sin suspensión, a las 2 h no pasa nada (RB-2)."""
+    buzon = Buzon()
+
+    resultado = _correr(red, horas=2, buzon=buzon)
+    assert buzon.enviados == [] and resultado["escaladas"] == 0
+
+    _correr(red, horas=49, buzon=buzon)
+    [(_, _, cuerpo)] = buzon.para("sub@sart.prueba")
+    assert "a las 48 horas de su emisión (RB-2):" in cuerpo and "suspendida" not in cuerpo
+
+
+def test_rb2_subdirector_suspendido_no_recibe_el_escalamiento(red):
+    _suspender(red, "sub@sart.prueba")
+    buzon = Buzon()
+
+    resultado = _correr(red, horas=49, buzon=buzon)
+
+    assert buzon.para("sub@sart.prueba") == []
+    assert resultado["sin_subdirector"] == 1
+    assert _de(red, "jefa@sart.prueba").estado is not E.ESCALADA  # se vuelve a intentar después
+
+
+def test_rf15_e2_administrador_suspendido_no_recibe_el_aviso_de_fallidas(red):
+    with Session(red) as sesion:
+        notificacion = sesion.scalar(
+            select(Notificacion)
+            .join(Usuario, Notificacion.usuario_id == Usuario.id)
+            .where(Usuario.correo == "jefa@sart.prueba")
+        )
+        notificacion.estado = E.FALLIDA
+        notificacion.intentos = 99
+        sesion.commit()
+    _suspender(red, "admin@sart.prueba")
+    buzon = Buzon()
+
+    resultado = _correr(red, horas=1, buzon=buzon)
+
+    assert buzon.para("admin@sart.prueba") == []
+    assert resultado["fallidas_avisadas"] == 0

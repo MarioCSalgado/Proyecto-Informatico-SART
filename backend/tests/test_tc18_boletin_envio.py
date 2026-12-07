@@ -6,7 +6,7 @@ vez por semana. El LLM se reemplaza por una función de prueba (proveedor sin el
 servidor de correo por un buzón de prueba.
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -230,3 +230,25 @@ def test_tc18_la_misma_lista_de_centros_llama_una_vez_al_llm(red):
     llamadas: list[str] = []
     _correr(red, Buzon(), redactor=lambda p: llamadas.append(p) or "SAPU Lagunillas en ALERTA.")
     assert len(llamadas) == 3  # Lagunillas (dos jefaturas, una llamada), Penco y la red
+
+# ---------------------------------------------------------------------------
+# Cuentas suspendidas (RF-9, pendientes #68)
+# ---------------------------------------------------------------------------
+SUSPENSION = datetime(2026, 11, 16, 9, tzinfo=UTC)
+
+
+def _suspender(motor, correo: str) -> None:
+    with Session(motor) as sesion:
+        sesion.scalar(select(Usuario).where(Usuario.correo == correo)).suspendida_en = SUSPENSION
+        sesion.commit()
+
+
+def test_rf8_el_boletin_no_llega_a_una_cuenta_suspendida(red):
+    _suspender(red, "ana@sart.prueba")
+    buzon = Buzon()
+
+    resultado = _correr(red, buzon)
+
+    assert buzon.para("ana@sart.prueba") == []
+    assert buzon.para("sara@sart.prueba") != []
+    assert resultado["enviados"] == 2
