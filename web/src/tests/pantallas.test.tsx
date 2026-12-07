@@ -111,7 +111,7 @@ describe('Red de centros (subdirector)', () => {
     const tabla = await screen.findByRole('table', { name: /Seguimiento de centros/ })
 
     const columnas = within(tabla).getAllByRole('columnheader').map((c) => c.textContent)
-    expect(columnas).toEqual(['Centro', 'Comuna', 'Pronóstico', 'Nivel', 'Confirmación', 'Últimas 12 semanas'])
+    expect(columnas).toEqual(['Centro', 'Comuna', 'Pronóstico', 'Nivel', 'Últimas 12 semanas'])
     // el mensaje de vacío queda fuera de la tabla desplazable, para leerse completo en celular
     const seccion = screen.getByRole('region', { name: 'Seguimiento de centros' })
     expect(within(seccion).getByText('Todavía no hay pronósticos de la red')).toBeVisible()

@@ -2,7 +2,6 @@ import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { AvisoPendiente } from '../componentes/AvisoPendiente.tsx'
 import { BloqueCarga } from '../componentes/BloqueCarga.tsx'
 import { BotonExportarCsv } from '../componentes/BotonExportarCsv.tsx'
 import { CabeceraPagina } from '../componentes/CabeceraPagina.tsx'
@@ -16,7 +15,7 @@ import { entero, rangoSemana } from '../utilidades/formato.ts'
 
 const NIVELES: Nivel[] = ['alerta', 'atencion', 'normal']
 const ETIQUETAS: Record<Nivel, string> = { alerta: 'Alerta', atencion: 'Atención', normal: 'Normal' }
-const COLUMNAS = ['Centro', 'Comuna', 'Pronóstico', 'Nivel', 'Confirmación', 'Últimas 12 semanas']
+const COLUMNAS = ['Centro', 'Comuna', 'Pronóstico', 'Nivel', 'Últimas 12 semanas']
 const MapaCentros = lazy(() =>
   import('../componentes/MapaCentros.tsx').then(({ MapaCentros: Mapa }) => ({ default: Mapa })),
 )
@@ -43,7 +42,6 @@ function FilaCentro({ estado }: { estado: EstadoCentro }) {
         ) : '—'}
       </td>
       <td>{pronostico?.nivel ? <NivelAlerta nivel={pronostico.nivel} /> : <span className="tabla__sin-dato">Sin nivel</span>}</td>
-      <td><span className="tabla__sin-dato" title="Llega con el acuse de lectura (RF-15)">—</span></td>
       <td>
         <ol className="calendario" aria-label={`Nivel observado de ${centro.nombre} en las últimas semanas`}>
           {semanas.map((s) => (
@@ -59,7 +57,7 @@ function FilaCentro({ estado }: { estado: EstadoCentro }) {
 
 // Vista de red del subdirector (diseño «Vista de red»; RF-7 con todos los centros). La API entrega los centros ya
 // ordenados Alerta → Atención → Normal y, dentro de cada nivel, por pronóstico (RF-7 paso 2); los filtros se
-// aplican aquí. Cada centro abre su detalle (paso 3). La confirmación llega con RF-15; la exportación es RF-11.
+// aplican aquí. Cada centro abre su detalle (paso 3). Los acuses se ven en el historial (RF-10, RF-15); la exportación es RF-11.
 export function PantallaRedCentros() {
   const { referencias } = useReferencias()
   const { centros, cargando, error } = useEstadoCentros()
@@ -171,7 +169,7 @@ export function PantallaRedCentros() {
             columnas={COLUMNAS}
             icono={<ApartmentOutlinedIcon />}
             mensaje="Todavía no hay pronósticos de la red"
-            detalle="Aparecerá cada centro con su nivel, el estado de su confirmación y sus últimas semanas."
+            detalle="Aparecerá cada centro con su pronóstico, su nivel y sus últimas semanas."
           />
         )}
         {centros && centros.length > 0 && (
@@ -195,7 +193,6 @@ export function PantallaRedCentros() {
             )}
           </>
         )}
-        <AvisoPendiente>La confirmación de lectura llega con RF-15.</AvisoPendiente>
       </section>
     </div>
   )
