@@ -15,6 +15,7 @@ def destinatarios_de_alerta(sesion: Session, alerta: Alerta) -> list[Usuario]:
     Demanda: la jefatura debe tener asignado el centro de la alerta.
     Ambiental: debe tener asignado al menos un centro de la zona afectada.
     Subdirector: recibe todas las alertas.
+    Solo cuentas activas: la suspendida no recibe alertas (RF-9, pendientes #68).
     """
     if alerta.tipo == TipoAlerta.DEMANDA:
         alcance_jefatura = Usuario.centros.any(
@@ -30,13 +31,14 @@ def destinatarios_de_alerta(sesion: Session, alerta: Alerta) -> list[Usuario]:
     consulta = (
         select(Usuario)
         .where(
+            Usuario.activa,
             or_(
                 Usuario.rol == Rol.SUBDIRECTOR,
                 and_(
                     Usuario.rol == Rol.JEFATURA,
                     alcance_jefatura,
                 ),
-            )
+            ),
         )
         .distinct()
         .order_by(Usuario.id)
