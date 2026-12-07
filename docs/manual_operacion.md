@@ -7,9 +7,11 @@ con PostgreSQL y los servicios externos. Requiere conocimientos básicos de term
 la configuración de la instalación. Tener el rol **Administrador** en la web no concede permisos sobre el
 equipo, los contenedores ni la base de datos.
 
-Esta versión cubre la **operación habitual (3.1)**, la **revisión de registros (3.2)** y la **gestión de fallos (3.3)**.
-Los respaldos y la restauración se incorporarán en la fase 4.
-Corresponde a RF-1 a RF-6, RF-8, RF-9, RF-15, RB-2, RB-3 y RNF-M-3/M-4.
+Esta versión cubre la **operación habitual (3.1)**, la **revisión de registros (3.2)**, la **gestión de fallos (3.3)**
+y los **respaldos (4.1)** y su **restauración, recuperación de fuentes y diferencias con rollback (4.2)**.
+La [validación práctica](validacion_operacion.md#validación-de-respaldos-y-restauración-43) cubre la vía nativa
+Windows y servicios simulados. Siguen pendientes Docker, Linux/macOS, R2 real y RPO/RTO representativos de producción.
+Corresponde a RF-1 a RF-6, RF-8, RF-9, RF-15, RB-2, RB-3, RNF-M-3/M-4 y RNF-D-2/TC-14.
 
 La instalación, los puertos y la preparación inicial se explican en el [README](../README.md).
 Para las acciones desde la web, consulte el [manual de usuario](manual_usuario.md).
@@ -75,7 +77,7 @@ con zona **America/Santiago**. Son horas programadas de inicio, no garantías de
 
 | Tarea automática | Horario actual | Dependencias y condiciones |
 |---|---|---|
-| Respaldo | Diario, 04:30 | Incluido en el calendario. Su configuración y procedimiento se documentarán en la fase 4. |
+| Respaldo | Diario, 04:30 | Requiere acceso a la base, herramientas PostgreSQL y espacio local; con almacenamiento externo, también configuración y acceso a R2. Consulte las secciones 19 a 22. |
 | Ingesta | Diario, 05:00 | Requiere catálogo cargado, configuración válida y acceso a las fuentes. Descarga y carga DEIS, SINCA, clima y MP2,5 pronosticado de Open-Meteo. |
 | Pronóstico semanal y notificación de demanda | Lunes, 06:00 | Parte de la última semana completa del DEIS y utiliza los datos disponibles para el modelo. Con la configuración actual se requieren 52 semanas de historia; un centro puede quedar sin pronóstico si no tiene los datos necesarios. Los pronósticos desactualizados no generan nuevas alertas; solo el nivel Alerta genera correo de demanda. |
 | Alerta ambiental y notificación | Diario, 07:00 | Utiliza los datos ambientales guardados. La evaluación disponible de TC-12 determina si usa pronóstico de Open-Meteo o la vía de observaciones SINCA. Si no puede evaluar TC-12 o no cumple, utiliza SINCA; la falta de datos utilizables se informa como insuficiencia, no como nivel Normal. |
@@ -315,6 +317,12 @@ de la base habitual por defecto para una prueba. `-W` solicita la contraseña si
 antes de la conexión: el cliente Windows puede ignorarlas si se colocan después de un argumento posicional.
 El cliente debe estar en el `PATH`; en caso contrario, utilice su ruta completa (en PowerShell, anteponga
 `&` a una ruta entre comillas). Ambos ejemplos solicitan modo de solo lectura para la sesión.
+
+`-W` solicita la contraseña de forma **interactiva**, incluso si la conexión no la necesita. No utilice
+esa variante en un lote sin terminal. Para una automatización autorizada, use `-w` y configure previamente
+la autenticación por el mecanismo seguro acordado: `-w` evita la pregunta y falla si falta la contraseña
+necesaria; no desactiva la autenticación. No incluya contraseñas en los argumentos. En el ensayo aislado se
+usó `-w` con autenticación local `trust`, exclusiva de ese clúster; no es una recomendación para producción.
 
 Antes de consultar tablas, pegue este bloque en `psql`:
 
@@ -750,4 +758,595 @@ Se reutilizarán las pruebas de descarga, RF-4/RF-5, seguimiento, boletín y act
 además de `crear_base_temporal` para PostgreSQL 16. Se bloquearán SMTP externo, R2 real y llamadas reales
 al LLM. El calendario se simulará con un ejecutor controlado para no lanzar respaldos; los ensayos de
 arranque se prepararán con configuración aislada. No se modificarán el reloj ni los servicios habituales.
-Los respaldos y la restauración siguen fuera de estos procedimientos y se documentarán en la fase 4.
+Los respaldos quedan fuera de los ensayos anteriores; su creación y verificación se explican a continuación.
+La restauración, recuperación de fuentes y rollback se describen en las secciones 23 a 26.
+
+## 19. Alcance y requisitos de los respaldos
+
+El respaldo protege el estado propio de SART en PostgreSQL. No es una copia completa del servidor ni de
+todos los archivos necesarios para reinstalarlo. El alcance actual se define en `respaldo.tablas_sin_datos`
+de [config/parametros.yaml](../config/parametros.yaml).
+
+| Contenido | Tratamiento actual |
+|---|---|
+| Cuentas, asignaciones de centros, aceptaciones y configuración MFA almacenada en la base | Se incluyen, junto con sus datos personales y credenciales almacenadas. El archivo requiere acceso restringido. |
+| Catálogo, umbrales, parámetros ajustados y control del ciclo anual | Se incluyen sus versiones y registros persistidos. |
+| Pronósticos, dotaciones, alertas, notificaciones, acuses, auditoría y corridas | Se incluyen. También se guarda la versión de migraciones de la base. |
+| `consulta_semanal` y `medicion` | Solo se guarda su estructura; sus filas se excluyen porque proceden de fuentes públicas. No se excluyen todas las tablas ambientales: `pronostico_ambiental` sí se incluye. |
+| Archivos de `datos/`, boletines u otros archivos fuera de PostgreSQL | No se incluyen en el `.dump`. |
+| `.env`, YAML, código, imágenes, claves R2 y clave de cifrado | No se incluyen. Deben conservarse por separado según el procedimiento que acuerde la institución. |
+| Propietarios y permisos PostgreSQL | El comando omite propietarios y privilegios; no respalda los roles globales del servidor. |
+
+El archivo local `.dump` **no está cifrado por este mecanismo**. La copia que se envía a R2 sí se cifra.
+No publique respaldos ni sus contenidos en Git, incidencias, correos de soporte o carpetas compartidas sin
+autorización. Excluirlos de Git no sustituye los permisos del almacenamiento.
+
+### Objetivos y evidencia disponible
+
+RNF-D-2 exige **RPO de 24 horas** (pérdida máxima de datos medida en tiempo) y **RTO de 2 horas** (tiempo
+para recuperar el servicio, incluida la recuperación de fuentes públicas). La copia debe estar fuera del
+proveedor de la base. La institución debe confirmar esa independencia para su despliegue concreto.
+
+| Objetivo | Evidencia registrada | Qué no demuestra |
+|---|---|---|
+| RPO ≤ 24 h | Horario diario configurado; el 06/12/2026 se observó una copia remota de 5 h 53 min de antigüedad. | No acredita continuidad diaria, ausencia de tareas omitidas ni disponibilidad permanente de copias recuperables. |
+| RTO ≤ 2 h | Simulacro local registrado de 59 s; ensayo desde R2 del 06/12/2026 de 89,39 s; recuperación local sintética de 4.3 del 07/12/2026 de **66,30 s**, incluida recarga y comprobaciones de datos y API. | No acredita recuperación integral de producción ni tiempos con un volumen representativo y todos los servicios afectados. El alcance exacto de cada medición está en su registro. |
+
+Consulte la [evidencia y sus límites](avance.md#respaldo-externo-de-la-base-de-datos--rnf-d-2--tc-14-06122026)
+y [TC-14](estado_tc.md). No use el tamaño histórico de 0,1 MB como garantía de capacidad futura. Deben
+validarse volumen, crecimiento, costos y tiempos representativos.
+
+## 20. Crear y localizar respaldos
+
+### Requisitos y precauciones
+
+1. Identifique la instalación y base según las [secciones 1](#1-identificar-la-instalación-y-su-modalidad)
+   y [11](#11-abrir-una-sesión-sql-de-solo-lectura). Revise también el destino de archivos y el almacenamiento
+   remoto antes de crear una copia: el comando puede aplicar retención y borrar copias antiguas.
+2. Compruebe permisos para leer los datos y registrar la corrida en la base, espacio para el `.dump` y,
+   si usa R2, para una copia cifrada temporal. La carpeta debe ser escribible por quien ejecuta la tarea.
+3. Utilice las dependencias del backend y los clientes PostgreSQL 16. La imagen incluye esos clientes;
+   en nativo, `pg_dump` debe estar en el `PATH`. La instalación se explica en el [README](../README.md).
+4. Revise calendario, procesos y [corridas en curso](#posibles-interrupciones). No lance un respaldo manual
+   mientras se ejecuta otro ni cerca del horario automático si puede coincidir. El comando no ofrece un
+   bloqueo general contra ejecuciones simultáneas; sus nombres tienen precisión de segundos.
+5. Mantenga una carpeta y un almacenamiento remoto separados para cada instalación. Cambiar solo el nombre
+   de la base no aísla la retención. No utilice el espacio habitual para ensayos.
+
+**Selección de conexión:** en nativo, sin un servicio Compose `db` detectado, se usan host, puerto, usuario
+y base de `DATABASE_URL`; la contraseña se pasa a la herramienta mediante el entorno. Si el comando
+ejecutado desde el equipo detecta `db` en el proyecto Compose de esa carpeta, utiliza ese contenedor y no
+pasa el host ni el puerto de la URL. No mezcle una conexión nativa con un Compose de otra instalación.
+En Compose, compruebe la configuración efectiva del contenedor: sustituye la URL del `.env` por su base `db`.
+
+### Ejecución automática y manual
+
+El planificador ejecuta `sart.respaldo crear` diariamente a las **04:30, America/Santiago**, antes de la
+ingesta de las 05:00. Debe estar activo; la API por sí sola no programa respaldos. Una detención puede
+omitir la tarea y el arranque no la recupera automáticamente. Consulte los
+[límites del planificador](#4-límites-del-planificador-y-recuperación-anual).
+
+Para crear una copia manual autorizada o listar las existentes, utilice **solo la modalidad de esa instalación**:
+
+| Modalidad y carpeta | Crear respaldo | Listar respaldos locales |
+|---|---|---|
+| Docker, raíz del repositorio, servicios ya activos | `docker compose exec api python -m sart.respaldo crear` | `docker compose exec api python -m sart.respaldo listar` |
+| Windows, `backend/` | `.venv/Scripts/python.exe -m sart.respaldo crear` | `.venv/Scripts/python.exe -m sart.respaldo listar` |
+| Linux/macOS, `backend/` | `.venv/bin/python -m sart.respaldo crear` | `.venv/bin/python -m sart.respaldo listar` |
+
+`crear` genera la copia local, intenta la externa si está activada y aplica retención. No es una consulta
+ni ofrece simulación. Un resultado normal muestra `Respaldo local creado` y, si hubo copia externa,
+`Respaldo externo verificado`. Revise advertencias y corrida según la sección 22.
+
+Los archivos se llaman `BASE_AAAAMMDD_HHMMSS.dump`, con la hora del proceso. La carpeta predeterminada es
+`respaldos/`, relativa a la raíz; puede cambiar mediante `respaldo.carpeta` en el YAML seleccionado por
+`SART_PARAMETROS`. No se configura desde T7. En Compose, `/app/respaldos` corresponde a `./respaldos` del
+equipo; una ruta distinta requiere revisar también su persistencia. El YAML está incluido en la imagen:
+sus cambios requieren el tratamiento indicado en la sección 1.
+
+### Retención local y remota
+
+El valor actual `respaldo.conservar: 14` se aplica por separado a ambos destinos:
+
+| Destino | Criterio y momento de eliminación |
+|---|---|
+| Local | Ordena los `.dump` reconocidos por la fecha del nombre y elimina los más antiguos al finalizar el recorrido de creación. |
+| R2 | Ordena los objetos `.dump.enc` del prefijo `sart/respaldos/` por `LastModified` y elimina los más antiguos después de una subida verificada. |
+
+Son **14 copias, no 14 días garantizados**: las ejecuciones manuales también cuentan. No se comprueba que
+cada copia retenida pueda restaurarse. Un fallo puede dejar más archivos que el límite; no los elimine
+manualmente sin comprobar primero cuáles son recuperables. Un archivo parcial puede entrar en ese listado;
+revise la advertencia de la sección 22 antes de repetir una creación que aplique retención.
+
+La retención local incluye copias de distintas bases que compartan carpeta. La remota abarca el prefijo
+completo del bucket; ese prefijo está fijado en el código y no tiene una opción de configuración por
+instalación. Utilice buckets separados para instalaciones independientes. No apunte pruebas al bucket
+habitual ni confíe en cambiar solo el nombre del archivo. Los 14 respaldos configurados no constituyen
+una política institucional de archivo, conservación legal o inmutabilidad aprobada.
+
+## 21. Almacenamiento externo y custodia de claves
+
+El almacenamiento externo utiliza la API compatible con S3 de Cloudflare R2. Se controla con
+`respaldo.externo` en el YAML: `true` intenta transferir la copia; `false` mantiene únicamente la local.
+El valor integrado actualmente es `true`; desactivarlo no satisface por sí solo el requisito de copia externa.
+
+La configuración se prepara en el entorno autorizado siguiendo el [README](../README.md) y
+[.env.example](../.env.example). No copie valores reales al manual.
+
+| Variable | Contenido necesario |
+|---|---|
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Credenciales autorizadas para el almacenamiento de esa instalación. |
+| `R2_ENDPOINT_URL`, `R2_BUCKET_NAME` | Endpoint y bucket previstos. La aplicación no crea el bucket. |
+| `RESPALDO_ENCRYPTION_KEY` | Clave aleatoria de 32 bytes, codificada en Base64, para AES-256-GCM. |
+| `RESPALDO_ALERTA_EMAIL` | Dirección autorizada para los avisos de fallo; no se obtiene automáticamente de las cuentas administradoras. |
+| Variables SMTP | Conexión y remitente para esos avisos. En el Compose de la entrega apuntan a Mailpit; no se envían a una bandeja externa. |
+
+Las operaciones requieren permisos para subir, consultar, listar, descargar y eliminar objetos del espacio
+asignado. Acuerde permisos restringidos con quien administre R2; no comparta credenciales con otras
+instalaciones. Cambiar variables de Compose requiere recrear los contenedores afectados, según la sección 1.
+
+Cada copia externa se cifra con **AES-256-GCM** y un nonce aleatorio. Se almacena como
+`sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc`. El archivo cifrado temporal se elimina al terminar el intento;
+la copia local `.dump` permanece sin este cifrado.
+
+Recomendaciones de custodia, sujetas a acuerdo institucional:
+
+- Generar la clave con una herramienta criptográfica o un gestor de secretos autorizado; no usar una
+  contraseña elegida por una persona. Guardarla fuera de Git y de R2, con acceso restringido y un mecanismo
+  de recuperación independiente del servidor de SART.
+- Conservar las claves necesarias para las copias todavía retenidas. El archivo no contiene un identificador
+  de clave ni el sistema administra su rotación. Cambiar la variable no vuelve a cifrar copias anteriores.
+  **Perder la clave impide recuperar los archivos cifrados**, aunque R2 continúe disponible.
+- No divulgar `.env`, claves, volcados ni logs sin revisar su contenido. Limitar también el acceso a la
+  carpeta local, que contiene información de cuentas y puede contener temporales descifrados en operaciones posteriores.
+
+Queda por acordar quién autoriza y custodia los accesos, cómo se recuperan y rotan las claves, qué proveedor
+aloja PostgreSQL y quién supervisa los avisos. También deben validarse capacidad, crecimiento, costos y
+frecuencia de revisiones y ensayos. La configuración actual no acredita esas decisiones institucionales.
+
+## 22. Verificar respaldos y atender fallos
+
+### Comprobación local y externa
+
+1. Consulte los [logs](#10-consultar-los-logs) y la corrida del respaldo. Identifique el archivo y, cuando
+   corresponda, la clave del objeto remoto. No basta con `/salud`: ese control no verifica los respaldos.
+2. Ejecute `sart.respaldo listar` con la modalidad de la sección 20. Muestra nombres y tamaños, no la validez
+   del contenido ni las copias de R2. Compruebe que el archivo está en la carpeta correcta y no está vacío.
+3. Para inspeccionar el índice de un archivo local sin restaurarlo ni conectar a una base, puede utilizar
+   `pg_restore --list`. Sustituya `BASE_AAAAMMDD_HHMMSS.dump` por un nombre existente:
+
+   | Modalidad y carpeta | Inspección del archivo |
+   |---|---|
+   | Docker, raíz del repositorio | `docker compose exec api pg_restore --list /app/respaldos/BASE_AAAAMMDD_HHMMSS.dump` |
+   | Windows, `backend/`, cliente en `PATH` | `pg_restore --list "../respaldos/BASE_AAAAMMDD_HHMMSS.dump"` |
+   | Linux/macOS, `backend/`, cliente en `PATH` | `pg_restore --list "../respaldos/BASE_AAAAMMDD_HHMMSS.dump"` |
+
+   Adapte la ruta si cambió la carpeta. Una lista legible no comprueba todos los datos ni sustituye un ensayo
+   de recuperación; tampoco debe usarse `pg_restore` sin `--list` para esta inspección.
+4. Para la copia externa, contraste bucket, objeto, tamaño y fecha con el resumen registrado y, con acceso
+   autorizado, con el listado del proveedor. No hay un subcomando `sart.respaldo listar-r2`. Consultar el objeto
+   no demuestra que pueda descifrarse ni restaurarse. Consulte la [restauración desde R2](#24-restaurar-desde-un-archivo-local-o-r2).
+
+| Control implementado | Alcance de la comprobación |
+|---|---|
+| Creación local | `pg_dump` debe terminar correctamente y generar un archivo no vacío. No se realiza una restauración automática. |
+| Subida a R2 | Compara tamaño remoto y metadato SHA-256 con los calculados sobre el cifrado local. El metadato enviado no es una comprobación independiente de los bytes almacenados. |
+| Descarga y descifrado | El mecanismo existente recalcula SHA-256 sobre lo recibido y autentica el contenido con AES-GCM. Su procedimiento está en la sección 24. |
+| Ensayo de restauración | Comprueba la recuperación de datos y servicio dentro del alcance ensayado. Está separado de la verificación de transferencia. |
+
+**Archivo parcial tras un timeout:** se comprobó que, si `pg_dump` agota su tiempo límite, puede quedar
+un `.dump` incompleto con nombre normal y tamaño mayor que cero. El listado lo incluye y la retención se
+basa en ese listado. No lo trate como copia válida ni confíe solo en su tamaño. Revise corrida, logs e
+índice; antes de repetir una creación, coordine la identificación y separación del parcial, preservando
+las copias verificadas. No borre archivos por su tamaño ni por una corrida `en_curso`. El
+[hallazgo y la solución propuesta](hallazgos_operacion.md#archivo-local-parcial-tras-timeout-de-pg_dump)
+siguen pendientes de corrección en código.
+
+### Corridas, advertencias y avisos
+
+Abra la sesión de solo lectura de la [sección 11](#11-abrir-una-sesión-sql-de-solo-lectura), verifique su
+destino y pegue esta consulta:
+
+```sql
+SELECT id, inicio AT TIME ZONE 'America/Santiago' AS inicio_local,
+       fin AT TIME ZONE 'America/Santiago' AS fin_local,
+       estado, mensaje
+FROM corrida
+WHERE tarea = 'respaldo'
+ORDER BY inicio DESC, id DESC
+LIMIT 10;
+```
+
+| Resultado | Interpretación y acción |
+|---|---|
+| `exitosa`, mensaje `local=…; remoto=sart/respaldos/…` | Terminó el recorrido con copia externa verificada al subir. Contraste existencia y antigüedad; no acredita una restauración. |
+| `exitosa`, mensaje `local=…; remoto=None` | **No se obtuvo una copia externa en esa corrida.** Puede estar desactivada o faltar configuración R2. Revise logs y configuración; el éxito local no acredita RNF-D-2 completo. |
+| `ADVERTENCIA: faltan credenciales de R2` | Se omite la copia externa, se conserva la local y puede terminar con éxito. Esta excepción no activa el aviso de fallo del respaldo. |
+| `fallida` | Revise etapa, tipo de error y logs. Puede existir una copia local aunque haya fallado cifrado, transferencia o retención; compruébela antes de repetir. |
+| `en_curso`, sin fin | Contraste proceso y logs según la sección 12. No lance otra copia ni cambie el estado con SQL para desbloquearla. |
+| No hay corrida | Compruebe planificador y logs: un error anterior al registro puede quedar solo en consola. |
+
+El aviso tiene asunto `SART: fallo en respaldo diario` e informa la etapa y el error. Si falta
+`RESPALDO_ALERTA_EMAIL`, no se envía; si SMTP falla, queda un mensaje en consola sin ocultar el fallo original.
+Este aviso no utiliza el seguimiento de alertas T5 ni su política de reintentos. No asuma reenvío automático
+del aviso ni recuperación del respaldo omitido. En Mailpit, recibirlo solo acredita el recorrido SMTP local.
+
+Ante un fallo, determine si fue de conexión, espacio, herramienta, cifrado, permisos, transferencia o
+retención; corrija la causa mediante el responsable autorizado y revise la última copia recuperable.
+Repita manualmente solo cuando no haya otra ejecución, el destino sea correcto y haya revisado posibles
+parciales y sus efectos sobre la retención. No borre archivos ni
+reinicie registros para ocultar el error. Escale si no puede asegurar una copia dentro del RPO o si faltan
+accesos o claves; conserve evidencia sin divulgar secretos.
+
+### Validación y límites
+
+La [subtarea 4.3](validacion_operacion.md#validación-de-respaldos-y-restauración-43) comprobó creación,
+listado, restauración nativa y cifrado con PostgreSQL 16 aislado, además de R2 y correo simulados.
+Las tres pruebas originales de TC-14 que exigen Docker quedaron omitidas; sus equivalentes nativos
+aprobaron por separado. El error del archivo parcial sigue abierto. No se probó concurrencia de respaldos:
+mantenga la precaución de una sola ejecución. El calendario ya tiene evidencia en la validación de fase 3.
+Docker, Linux/macOS y proveedor R2 real permanecen pendientes; no se acredita RPO/RTO de producción.
+
+## 23. Preparar una restauración segura
+
+La recomendación operativa es **restaurar primero en una base nueva**, comprobarla y decidir después su
+puesta en servicio. Los comandos de SART no crean esa base ni impiden elegir por error una instalación activa.
+La sustitución del servicio habitual requiere una ventana y autorización que debe acordar la institución.
+No es necesario detener la instalación habitual para recuperar una copia en un entorno independiente.
+
+### Preparar el destino y los archivos
+
+1. Identifique copia, fecha, instalación de origen y versión de aplicación que la generó. Registre el inicio
+   de la recuperación para medir también preparación, recarga y comprobaciones, no solo `pg_restore`.
+2. Prepare otra instalación según el [README](../README.md#2-instalación-con-docker): carpeta, configuración,
+   base, puertos, archivos, imágenes y, en Docker, proyecto y volumen propios. No reutilice el volumen ni
+   `datos/` o `respaldos/` de una instalación activa. Preserve la copia seleccionada sin modificar el original.
+3. Mantenga detenidos la API y el planificador **del destino**, y no ejecute semanal, ambiental, boletín ni
+   seguimiento. Evite clientes que puedan escribir. En un ensayo, bloquee SMTP externo, R2 real y LLM;
+   utilice exclusivamente datos y servicios controlados. Una recuperación operativa desde R2 sí necesita
+   acceso autorizado al objeto elegido; no debe confundirse con una prueba simulada.
+4. Disponga de PostgreSQL y clientes 16, permisos para crear la base y restaurar sus objetos, código compatible,
+   configuración y secretos que no incluye el respaldo. El destino debe quedar bajo el propietario previsto;
+   los roles y privilegios no se recuperan automáticamente. No utilice una cuenta limitada a lectura.
+5. Para R2, compruebe bucket, objeto y disponibilidad de **la clave con la que se cifró esa copia** (sección 21).
+   Sin ella, la copia cifrada no puede recuperarse: debe localizar otra copia y declarar el alcance perdido.
+
+No aplique `alembic upgrade head` antes de restaurar una base vacía: el archivo contiene estructura y versión.
+Use inicialmente código compatible con el respaldo. Un cliente incompatible puede rechazar su formato; una
+aplicación que no conozca su revisión puede no iniciar. No resuelva estos errores con `alembic stamp`, borrando
+versiones o ignorando fallos. Una actualización posterior requiere revisar y ensayar sus migraciones.
+
+### Crear e identificar una base nueva
+
+Los nombres y puertos siguientes son **ejemplos para una instalación de recuperación independiente**.
+`sart_recuperacion` debe ser nueva y no estar en uso. Si ya existe, deténgase y elija otro destino: no la
+borre ni la vacíe para repetir el ejemplo.
+
+**Docker:** use otro clon preparado con el aislamiento del README, `COMPOSE_PROJECT_NAME=sart-recuperacion`
+y `POSTGRES_DB=sart_recuperacion` en su configuración propia. Debe tener un volumen PostgreSQL nuevo;
+cambiar esas variables no crea ni vacía una base en un volumen existente. La imagen del backend compatible
+debe estar construida sin arrancar sus servicios. Desde la raíz de ese clon, inicie solo base y Mailpit:
+
+```sh
+docker compose -p sart-recuperacion up -d db correo-prueba
+docker compose -p sart-recuperacion exec db sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -X -P pager=off -U "$POSTGRES_USER" --dbname "$POSTGRES_DB"'
+```
+
+Con un volumen nuevo, PostgreSQL crea la base al inicializarse. No ejecute este arranque desde la carpeta
+habitual: el nombre de proyecto por sí solo no aísla carpetas enlazadas, imágenes ni puertos.
+
+**Nativo:** use un PostgreSQL de recuperación identificado y un clon con configuración propia. El puerto
+`28433` es un ejemplo que debe estar libre y corresponder a ese servidor. Abra una sesión administrativa
+contra su base de mantenimiento; este paso **no** usa el modo de solo lectura de la sección 11:
+
+```sh
+psql -X -W -P pager=off --dbname "host=127.0.0.1 port=28433 dbname=postgres user=USUARIO_AUTORIZADO"
+```
+
+Sustituya el usuario por uno autorizado. Consulte servidor y puerto antes de crear nada:
+
+```sql
+SELECT current_database(), current_user, inet_server_addr(), inet_server_port();
+SHOW server_version;
+```
+
+Solo si corresponde al servidor previsto, cree la base y cierre esa sesión:
+
+```sql
+CREATE DATABASE sart_recuperacion TEMPLATE template0;
+\q
+```
+
+Se espera `CREATE DATABASE`; si falla, investigue sin restaurar sobre otra base. El propietario será quien
+ejecutó la orden. Si debe ser otro, acuerde su creación con el administrador PostgreSQL. Configure
+`DATABASE_URL` en el entorno de recuperación para esa base y usuario; no cambie el `.env` habitual.
+Las variables heredadas de la terminal prevalecen sobre el `.env` del clon.
+
+**En ambas modalidades**, abra una nueva sesión de solo lectura contra el destino: use la orden Docker
+anterior o, en nativo:
+
+```sh
+psql -X -W -P pager=off --dbname "host=127.0.0.1 port=28433 dbname=sart_recuperacion user=USUARIO_AUTORIZADO options='-c default_transaction_read_only=on'"
+```
+
+Compruebe identidad y ausencia de tablas de aplicación:
+
+```sql
+SELECT current_database() AS base, current_user AS usuario,
+       inet_server_addr() AS servidor, inet_server_port() AS puerto,
+       current_setting('transaction_read_only') AS solo_lectura;
+SHOW server_version;
+SELECT count(*) AS tablas_publicas
+FROM information_schema.tables WHERE table_schema = 'public';
+```
+
+Se espera `sart_recuperacion`, el usuario previsto, PostgreSQL 16, `solo_lectura = on` y `tablas_publicas = 0`.
+En Docker, una conexión por socket puede mostrar dirección y puerto nulos; confirme también proyecto y
+contenedor con `docker compose -p sart-recuperacion ps`. Cierre con `\q`.
+
+Compruebe además la URL efectiva de SART sin mostrar su contraseña, desde `backend/` en nativo:
+
+| Modalidad | Consulta de configuración, sin conexión a la base |
+|---|---|
+| Docker, raíz del clon de recuperación | `docker compose -p sart-recuperacion run --rm --no-deps api python -c "from sart.db.sesion import url_base_de_datos; from sqlalchemy.engine import make_url; print(make_url(url_base_de_datos()).render_as_string(hide_password=True))"` |
+| Windows | `.venv/Scripts/python.exe -c "from sart.db.sesion import url_base_de_datos; from sqlalchemy.engine import make_url; print(make_url(url_base_de_datos()).render_as_string(hide_password=True))"` |
+| Linux/macOS | `.venv/bin/python -c "from sart.db.sesion import url_base_de_datos; from sqlalchemy.engine import make_url; print(make_url(url_base_de_datos()).render_as_string(hide_password=True))"` |
+
+**Esto no basta para acreditar el destino real.** El comando SART ejecutado desde el equipo detecta el
+servicio Compose `db` desde la raíz del repositorio y, si está activo, elige ese contenedor, ignorando host y
+puerto de la URL. Revise la sección 20. Para la vía nativa, no continúe si puede seleccionar un Compose ajeno;
+durante los ensayos previstos Docker permanecerá apagado. La imagen actual de backend usa sus clientes
+nativos dentro del contenedor temporal y conecta al `db` de su red. Una imagen o montaje personalizado puede
+cambiar ese comportamiento y requiere comprobarlo de nuevo. Cambiar únicamente `DATABASE_URL` no garantiza aislamiento.
+
+## 24. Restaurar desde un archivo local o R2
+
+Continúe únicamente después de completar la sección 23. Los ejemplos Docker usan `run --rm --no-deps api`
+con un comando explícito: no arrancan la API, no ejecutan su migración de inicio ni levantan el planificador.
+La base ya debe estar activa. No use `docker compose up` sin seleccionar servicios durante esta etapa.
+
+### Desde un archivo local
+
+Coloque una copia del `.dump` en `respaldos/` **del entorno de recuperación**, revise su índice según la
+sección 22 y sustituya `BASE_AAAAMMDD_HHMMSS.dump` por el nombre real. Desde `backend/` en nativo:
+
+| Modalidad | Primer comando: advertencia, sin restaurar |
+|---|---|
+| Docker, raíz del clon de recuperación | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.respaldo restaurar /app/respaldos/BASE_AAAAMMDD_HHMMSS.dump` |
+| Windows | `.venv/Scripts/python.exe -m sart.respaldo restaurar "../respaldos/BASE_AAAAMMDD_HHMMSS.dump"` |
+| Linux/macOS | `.venv/bin/python -m sart.respaldo restaurar "../respaldos/BASE_AAAAMMDD_HHMMSS.dump"` |
+
+Debe advertir que reemplazará el contenido de **`sart_recuperacion`** y terminar con código 2; un archivo
+inexistente produce error y código 1. La advertencia muestra el nombre de base, no verifica el servidor real.
+Solo después de comprobar ambos, ejecute la variante confirmada:
+
+| Modalidad | Restaurar en el destino ya comprobado |
+|---|---|
+| Docker | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.respaldo restaurar /app/respaldos/BASE_AAAAMMDD_HHMMSS.dump --confirmar` |
+| Windows | `.venv/Scripts/python.exe -m sart.respaldo restaurar "../respaldos/BASE_AAAAMMDD_HHMMSS.dump" --confirmar` |
+| Linux/macOS | `.venv/bin/python -m sart.respaldo restaurar "../respaldos/BASE_AAAAMMDD_HHMMSS.dump" --confirmar` |
+
+El resultado esperado es `Base «sart_recuperacion» restaurada en … s`, con el aviso de que falta recargar
+fuentes públicas. Se emplea `pg_restore --clean --if-exists --single-transaction --exit-on-error`, sin
+propietarios ni privilegios. Un error SQL revierte esa transacción; no convierte en segura una base mal
+seleccionada. `--clean` reemplaza los objetos del archivo, pero no garantiza eliminar objetos adicionales
+de una base usada. Por eso no sustituye la preparación de un destino vacío.
+
+### Desde R2
+
+Compruebe la configuración y custodia de la sección 21. Use la clave exacta del objeto de la instalación de
+origen; el nombre del archivo no decide la base de destino. Sustituya el marcador del siguiente ejemplo:
+
+| Modalidad | Primer comando: advertencia, sin descargar ni restaurar |
+|---|---|
+| Docker | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc` |
+| Windows, `backend/` | `.venv/Scripts/python.exe -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc` |
+| Linux/macOS, `backend/` | `.venv/bin/python -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc` |
+
+Se espera la advertencia sobre `sart_recuperacion` y código 2. Tras verificar destino, objeto y clave:
+
+| Modalidad | Descargar, verificar, descifrar y restaurar |
+|---|---|
+| Docker | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc --confirmar` |
+| Windows | `.venv/Scripts/python.exe -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc --confirmar` |
+| Linux/macOS | `.venv/bin/python -m sart.respaldo restaurar-r2 sart/respaldos/BASE_AAAAMMDD_HHMMSS.dump.enc --confirmar` |
+
+El comando descarga un temporal, compara tamaño y SHA-256, autentica y descifra con AES-GCM y luego
+restaura. Si falla la verificación o la clave es incorrecta, no llega a `pg_restore`. Necesita espacio
+local para los temporales cifrado y descifrado; el directorio temporal de recuperación se elimina al
+salir normalmente o por excepción controlada. Tras un corte abrupto puede requerir revisión autorizada.
+La orden no sube objetos ni aplica retención remota.
+
+Se espera `Base «sart_recuperacion» restaurada desde R2 en … s`. Ese tiempo incluye descarga y descifrado,
+pero **no** recarga pública ni puesta en servicio. La orden local tampoco mide la recuperación completa.
+No vuelva a confirmar una restauración ya completada para comprobarla: utilice las consultas siguientes.
+
+## 25. Recuperar fuentes y comprobar el sistema
+
+### Recuperar las consultas y mediciones excluidas
+
+Antes de cargar fuentes, consulte `alembic_version` y los datos propios según el apartado siguiente.
+Las tablas `consulta_semanal` y `medicion` estarán vacías por diseño; no interprete sus metadatos de
+`semana_carga` o las fechas de corridas restauradas como prueba de que sus filas ya fueron recuperadas.
+
+Utilice las copias originales completas del catálogo, DEIS y mediciones. Conserve procedencia y cobertura.
+Estos ejemplos suponen que los colocó en `datos/recuperacion/` del clon independiente; adapte los nombres
+y omita únicamente las opciones de fuentes que realmente no correspondan:
+
+**La variante completa siguiente incluye `--pronostico-mp25`.** Esa opción repuebla mediciones pronosticadas,
+pero también añade emisiones a `pronostico_ambiental` con la hora de recarga, sin borrar las anteriores que
+ya recuperó el respaldo. No reconstruye su fecha original. En 4.3 se pasó de 240 a 480 registros en esa
+tabla. Si solo corresponde recuperar consultas y mediciones observadas, omita esa opción y su ruta;
+las mediciones pronosticadas seguirán pendientes de recuperación. Acuerde su tratamiento antes de recargar
+archivos antiguos o reactivar alertas: no interprete una nueva emisión de carga como un pronóstico recién obtenido.
+
+| Modalidad | Recargar archivos verificados |
+|---|---|
+| Docker, raíz del clon de recuperación | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.catalogo cargar --establecimientos /app/datos/recuperacion/establecimientos.csv --consultas /app/datos/recuperacion/consultas.parquet --sinca /app/datos/recuperacion/sinca --clima /app/datos/recuperacion/clima.csv --pronostico-mp25 /app/datos/recuperacion/pronostico_mp25.csv` |
+| Windows, `backend/` | `.venv/Scripts/python.exe -m sart.catalogo cargar --establecimientos "../datos/recuperacion/establecimientos.csv" --consultas "../datos/recuperacion/consultas.parquet" --sinca "../datos/recuperacion/sinca" --clima "../datos/recuperacion/clima.csv" --pronostico-mp25 "../datos/recuperacion/pronostico_mp25.csv"` |
+| Linux/macOS, `backend/` | `.venv/bin/python -m sart.catalogo cargar --establecimientos "../datos/recuperacion/establecimientos.csv" --consultas "../datos/recuperacion/consultas.parquet" --sinca "../datos/recuperacion/sinca" --clima "../datos/recuperacion/clima.csv" --pronostico-mp25 "../datos/recuperacion/pronostico_mp25.csv"` |
+
+`--establecimientos` es obligatorio aunque el catálogo esté restaurado. El catálogo y nombres de estaciones
+deben ser compatibles con los archivos; no sustituya ese catálogo por uno ajeno sin revisar las diferencias.
+Se esperan resúmenes de catálogo, consultas y mediciones, con sus omisiones y última semana completa.
+No basta con obtener código cero: compruebe cobertura y resultado de cada fuente. La carga tiene pasos
+que se confirman por separado; un fallo posterior no deshace necesariamente los anteriores.
+
+Una carga válida del DEIS puede activar o recuperar el ciclo anual de umbrales y guardar sus cambios. Por
+ello, compare los datos propios **antes** de cargar, revise el ciclo y vuelva a comprobarlos después. No
+modifique el reloj, los registros de control ni las validaciones para evitar esa ejecución. En 4.3, al no
+existir historia suficiente, el ciclo quedó pendiente y añadió `ciclo_umbrales_pendiente` a la auditoría:
+se conservaron los registros anteriores. Una auditoría nueva por una tarea ejecutada no implica pérdida
+de los datos restaurados.
+
+Si faltan archivos, el mecanismo existente para descargar y cargar es el siguiente, **solo con acceso
+autorizado a las fuentes y después de comprobar el catálogo restaurado**:
+
+| Modalidad | Descargar y cargar las fuentes configuradas |
+|---|---|
+| Docker | `docker compose -p sart-recuperacion run --rm --no-deps api python -m sart.tareas.descarga` |
+| Windows, `backend/` | `.venv/Scripts/python.exe -m sart.tareas.descarga` |
+| Linux/macOS, `backend/` | `.venv/bin/python -m sart.tareas.descarga` |
+
+Esta orden procesa todas las fuentes, no una seleccionada. Una descarga actual no garantiza reconstruir
+todo el histórico, las observaciones corregidas ni antiguos pronósticos ambientales. Si no dispone de los
+archivos originales y el proveedor ya no los ofrece, declare la recuperación incompleta y coordine su
+obtención; no rellene con ceros, datos sintéticos o valores antiguos. Consulte las secciones 12 y 17.
+
+### Comprobaciones antes y después de recargar
+
+Abra una sesión de solo lectura en la base recuperada según la sección 23. Consulte primero:
+
+```sql
+SELECT version_num FROM alembic_version;
+SELECT 'usuario' AS tabla, count(*) AS filas FROM usuario
+UNION ALL SELECT 'centro_salud', count(*) FROM centro_salud
+UNION ALL SELECT 'umbral_centro', count(*) FROM umbral_centro
+UNION ALL SELECT 'parametro_ajustado', count(*) FROM parametro_ajustado
+UNION ALL SELECT 'ciclo_anual_umbrales', count(*) FROM ciclo_anual_umbrales
+UNION ALL SELECT 'pronostico', count(*) FROM pronostico
+UNION ALL SELECT 'dotacion_sugerida', count(*) FROM dotacion_sugerida
+UNION ALL SELECT 'alerta', count(*) FROM alerta
+UNION ALL SELECT 'notificacion', count(*) FROM notificacion
+UNION ALL SELECT 'auditoria', count(*) FROM auditoria
+UNION ALL SELECT 'consulta_semanal', count(*) FROM consulta_semanal
+UNION ALL SELECT 'medicion', count(*) FROM medicion;
+```
+
+Compare versión y datos propios con el inventario de esa copia, no con la instalación actual, que puede
+haber cambiado desde entonces. Si no existe inventario, los conteos permiten revisar presencia, pero no
+demostrar identidad con el origen. Las claves foráneas y restricciones deben restaurarse sin errores;
+los conteos por sí solos tampoco acreditan integridad funcional.
+
+Después de recargar, revise semanas completas y cobertura según la sección 12. Para las mediciones:
+
+```sql
+SELECT origen, tipo, count(*) AS filas,
+       min(fecha_hora) AS primera_medicion, max(fecha_hora) AS ultima_medicion
+FROM medicion
+GROUP BY origen, tipo
+ORDER BY origen, tipo;
+```
+
+Compruebe también estaciones, calidad y periodos necesarios para el modelo: el máximo de una serie no
+garantiza que todas estén completas. Revise las corridas de carga y el ciclo anual según las secciones
+12 y 14. Confirme que no se perdieron alertas anteriores, versiones de umbral ni fechas de acuse; los
+datos propios deberían coincidir antes de nuevas operaciones y los cambios posteriores deben explicarse
+por las cargas y tareas realmente ejecutadas. Compare las fuentes recargadas por sus claves de negocio
+(centro, semana, causa y edad; estación, tipo, origen y fecha), porque sus identificadores internos pueden
+cambiar. Compruebe la conservación de las auditorías y emisiones originales, además de justificar las nuevas.
+
+La restauración no genera un registro de corrida específico de recuperación. Conserve una evidencia
+operativa sin secretos: copia utilizada, destinos, versiones, tiempos, comprobaciones y limitaciones.
+El respaldo puede contener su propia corrida todavía `en_curso`, porque se creó mientras esa tarea estaba
+activa. Contrástela con la evidencia del archivo y los logs; no edite su estado para corregir el aspecto.
+
+### Reactivación controlada
+
+Lo siguiente es una recomendación operativa; la autorización de puesta en servicio, la reconciliación de
+operaciones perdidas y la asignación de responsables siguen pendientes de acuerdo institucional.
+
+1. Revise los pendientes y cambios administrativos antes de permitir acceso o envíos. Todo lo posterior
+   al respaldo puede haberse perdido: acuses, suspensiones, bajas y envíos. Una copia puede mostrar un
+   acuse pendiente aunque ya se hubiera confirmado, o una cuenta anterior a un cambio administrativo.
+   Coordine la reconciliación sin borrar registros ni reiniciar intentos mediante SQL.
+2. Con código y esquema compatibles, inicie **solo API y web** del destino, restringidos a quienes verifican
+   la recuperación y sin publicar todavía el acceso habitual. En Docker, desde el clon
+   independiente:
+
+   ```sh
+   docker compose -p sart-recuperacion up -d api web
+   docker compose -p sart-recuperacion ps
+   ```
+
+   La API ejecuta `alembic upgrade head` al arrancar; antes de este paso debe haberse revisado la compatibilidad.
+   Para nativo, use las terminales separadas del [README](../README.md#3-ejecución-nativa-para-desarrollo),
+   sin iniciar el planificador. El comando de API, desde `backend/`, es:
+
+   | Windows | Linux/macOS |
+   |---|---|
+   | `.venv/Scripts/python.exe -m uvicorn sart.api.app:app --host 127.0.0.1 --port 8000` | `.venv/bin/python -m uvicorn sart.api.app:app --host 127.0.0.1 --port 8000` |
+
+   Use 8000 solo si está libre y corresponde al destino. Vite apunta actualmente a ese puerto: cambiar
+   solo el puerto de Uvicorn no redirige el frontend. No abra la web habitual para comprobar otra API;
+   cualquier puerto alternativo exige un proxy coherente en el entorno independiente.
+3. Compruebe `/salud` y acceso desde la web con las direcciones de la sección 2, adaptadas a los puertos
+   del destino. Espere JSON `estado: "ok"`, no solo HTTP 200. Verifique acceso por roles, MFA, asignaciones,
+   T7 e historial T8, sin confirmar acuses ni cambiar configuraciones solo para probar una recuperación real.
+4. Compruebe SMTP, destinatarios activos y `SART_URL_PUBLICA`. En el ensayo, mantenga Mailpit o transportador
+   simulado y no active correo externo. En servicio, restituya únicamente la configuración autorizada.
+   No debe haber dos instalaciones atendiendo usuarios o enviando a los mismos destinatarios por accidente.
+5. Una vez aprobadas las comprobaciones, ponga en servicio el destino según el cambio de conexión o
+   enrutamiento acordado. Detenga los escritores de la instalación sustituida durante ese cambio; una
+   base restaurada en paralelo no se sincroniza automáticamente con la activa. SART no incorpora una orden
+   que realice ese cambio, concilie datos o garantice pérdida cero.
+6. Revise también carpeta de respaldos, `respaldo.externo` y bucket de destino: las credenciales del origen
+   usadas para descargar no deben dejar un ensayo creando o eliminando copias en ese espacio. Mantenga
+   desactivado el respaldo externo real en pruebas y aplique el aislamiento de las secciones 20 y 21.
+   Inicie **una sola** instancia del planificador, después de revisar el calendario y los pendientes:
+
+   | Modalidad | Reactivar tareas en la instalación aprobada |
+   |---|---|
+   | Docker | `docker compose -p sart-recuperacion up -d planificador` |
+   | Windows, `backend/`, otra terminal | `.venv/Scripts/python.exe -m sart.planificador` |
+   | Linux/macOS, `backend/`, otra terminal | `.venv/bin/python -m sart.planificador` |
+
+   Al arrancar puede recuperar el ciclo anual activado; después ejecutará las tareas debidas, incluidos
+   envíos y respaldos. No reproduce todos los horarios perdidos. Revise los efectos de la sección 4 y
+   justifique cualquier reejecución manual según la sección 6.
+
+Registre el tiempo hasta que el servicio y los datos necesarios estén operativos, así como cualquier
+recuperación parcial. Contrástelo con RNF-D-2; el mensaje de restauración no acredita por sí solo el RTO.
+
+## 26. Restauración frente a rollback y alcance de la validación
+
+| Operación | Finalidad y efecto |
+|---|---|
+| Restaurar datos | Recuperar el estado de una copia en la base elegida. No cambia el código ni reconstruye todos los archivos. Puede perder operaciones posteriores a la copia. |
+| Rollback de la aplicación | Volver a una versión anterior del código o imagen. No restaura automáticamente la base; puede requerir tratar migraciones compatibles. |
+| Bajar una migración | Cambiar el esquema mediante una revisión `downgrade`. No equivale a restaurar un respaldo y puede eliminar datos o controles. |
+
+Antes de un rollback, identifique versión actual y anterior, conserve un respaldo según las secciones
+19 a 22 y revise el cambio de esquema. La API anterior puede no reconocer una revisión nueva. Si se necesita
+un `downgrade`, su orden, efectos y reversibilidad deben comprobarse con la versión que contiene esa migración;
+no basta con cambiar la imagen y arrancar.
+
+El [ensayo de rollback de TC-13](resultados/tc13_rollback.md) conserva comandos, versiones, tiempos y límites
+de un caso concreto. No los aplique como receta universal: bajar la 0009 elimina `ciclo_anual_umbrales` y puede
+perder evidencia del recálculo anual. Restaurar un respaldo antiguo tampoco evita la necesidad de comprobar
+compatibilidad, recuperar fuentes y revisar operaciones perdidas.
+
+### Validación realizada y pendientes
+
+El [registro de 4.3](validacion_operacion.md#validación-de-respaldos-y-restauración-43) distingue las 22 pruebas
+aprobadas, las tres originales omitidas por Docker y los recorridos simulados. La recuperación local sintética
+tardó **66,30 s** desde la creación del destino hasta las comprobaciones de contenido y API, con clúster y copia
+ya disponibles. Las consultas `psql` documentadas se comprobaron aparte; su ejecución no está incluida en ese
+tiempo. No se midió una recuperación integral de infraestructura ni con datos representativos de producción.
+
+Quedan pendientes Docker, Linux/macOS, proveedor R2 real, concurrencia de respaldos y cumplimiento continuo
+del RPO y representativo del RTO. La puesta en servicio completa, la compatibilidad de otras versiones,
+custodia y autorización del cambio requieren ensayos o acuerdos específicos. La comprobación por otro
+integrante también sigue pendiente. El [archivo parcial por timeout](hallazgos_operacion.md) está registrado
+sin corregir producción. En el cierre documental no se repitieron pruebas, no se iniciaron servicios y Docker
+permaneció apagado.

@@ -2,9 +2,11 @@
 
 Registro del 07/12/2026, zona America/Santiago. Subtarea 3.4, rama `docs/manuales-sart`, sobre el código de
 `2367254` (base integrada `7ba2602`). Documenta la comprobación práctica de
-[manual_operacion.md](manual_operacion.md); no acredita un despliegue de producción.
+[manual_operacion.md](manual_operacion.md); no acredita un despliegue de producción. Las secciones iniciales
+corresponden a fase 3; la [validación de respaldos y restauración de fase 4](#validación-de-respaldos-y-restauración-43)
+se registra por separado al final.
 
-**Estado: validación nativa y automatizada completada; supervisión Docker pendiente.** El equipo se había
+**Fase 3: validación nativa y automatizada completada; supervisión Docker pendiente.** El equipo se había
 reiniciado antes de la fase 3. Docker Desktop quedó sin motor disponible; su configuración tiene
 `AutoStart: false`. Esto es compatible con lo observado, pero no prueba que sea la única causa.
 
@@ -18,7 +20,7 @@ reiniciado antes de la fase 3. Docker Desktop quedó sin motor disponible; su co
   Los directorios de datos, configuración y logs fueron independientes. No se crearon volúmenes Docker nuevos.
 - Se bloquearon conexiones Python externas, constructores SMTP reales, acceso S3/R2 y cliente LLM real.
   Se utilizaron transportadores y respuestas controladas; R2 permaneció desactivado en la configuración temporal.
-- No se ejecutaron respaldos ni restauraciones. El calendario se consultó o se ensayó con ejecutores simulados.
+- En fase 3 no se ejecutaron respaldos ni restauraciones. El calendario se consultó o se ensayó con ejecutores simulados.
   No se cambió la fecha del equipo.
 - Las API temporales y el clúster de validación quedaron detenidos. Los puertos 28181 y 28432 quedaron sin
   escucha; no se detuvieron servicios habituales ni se eliminaron entornos anteriores.
@@ -83,7 +85,7 @@ evento sintético para comprobar la última consulta; una salida vacía previa n
 4. Las listas de comprobaciones de 3.1–3.3 remiten a este registro, para distinguir planificación de evidencia
    obtenida. No se cambiaron las consultas SQL ni la lógica del sistema.
 
-No se identificaron errores de implementación en los escenarios completados. Los problemas de cliente y
+En fase 3 no se identificaron errores de implementación en los escenarios completados. Los problemas de cliente y
 paginador se corrigieron en la documentación, sin cambios de dependencias ni código de producción.
 
 ## Conservación de entornos anteriores tras el reinicio
@@ -129,5 +131,116 @@ Los artefactos de la validación práctica están fuera del repositorio, en
 versionados ni requisitos de instalación.
 
 La revisión documental no cierra las comprobaciones Docker, Linux/macOS ni la verificación lógica de los
-entornos apagados. El seguimiento de instrucciones por otro integrante continúa pendiente. Respaldos y
-restauración permanecen reservados para la fase 4.
+entornos apagados. El seguimiento de instrucciones por otro integrante continúa pendiente. Los resultados
+posteriores de respaldos y restauración se describen a continuación.
+
+## Validación de respaldos y restauración (4.3)
+
+Ensayo del **07/12/2026**, rama `docs/manuales-sart`, sobre el código de `d55ecb1` (base integrada `7ba2602`).
+**Resultado: 22 pruebas aprobadas, tres omitidas por Docker y un error de implementación reproducido.**
+No constituye una nueva regresión general ni acredita recuperación integral de producción. El cierre 4.4
+solo actualizó documentación: no repitió estas pruebas ni corrigió código.
+
+### Entorno y aislamiento de fase 4
+
+- Clúster PostgreSQL **16.16** nuevo en `127.0.0.1:28433`, directorio exclusivo `sart_ops43_8d0b6c71/pgdata`.
+  Se comprobaron versión y `data_directory` antes de crear o migrar bases.
+- Bases `sart43_origen_b`, `sart43_destino_b`, `sart43_tiempo_b`, `sart43_remoto_b` y otras auxiliares del
+  mismo clúster. Los equivalentes TC-14 reutilizaron `crear_base_temporal` y sus bases `sart_prueba_*`.
+- Datos sintéticos de `datos/prueba`, con 14 centros, tres cuentas, configuración T7, versiones de umbral,
+  alerta de demanda, notificación confirmada por la API T5 y auditoría. No se utilizaron datos reales.
+- Entorno Python independiente que reutilizó bibliotecas instaladas sin modificarlas. La `.venv` habitual
+  no disponía de `boto3`; no se actualizó. Los comandos se comprobaron con las dependencias disponibles en el entorno aislado.
+- Guardas de conexión para permitir únicamente el PostgreSQL de prueba, comprobación de argumentos de
+  clientes nativos y bloqueo de Docker, SMTP, S3/R2 y LLM reales. Se comprobaron rechazos preventivos de
+  destinos ajenos antes de conectar o ejecutar el cliente. El correo fue simulado y el cliente S3 trabajó en memoria.
+- No se leyeron las credenciales del `.env` habitual ni se cambiaron reloj, instalaciones o configuraciones
+  existentes. Docker permaneció apagado y no se accedió a las fuentes públicas ni a R2 real.
+
+### Pruebas reutilizadas y equivalentes nativos
+
+| Módulo o adaptación | Aprobadas | Omitidas |
+|---|---:|---:|
+| `backend/tests/test_respaldo.py` | 8 | 0 |
+| `backend/tests/test_comando_respaldo.py` | 3 | 0 |
+| `backend/tests/test_respaldo_externo.py` | 8 | 0 |
+| `backend/tests/test_tc14_restauracion.py`, originales con requisito Docker | 0 | 3 |
+| Copia temporal `test_tc14_native_equivalent.py`, fuera del repositorio | 3 | 0 |
+| **Total** | **22** | **3** |
+
+La copia temporal conservó las aserciones de TC-14 y sus fixtures, adaptando la exigencia de Docker a la
+disponibilidad de herramientas nativas y la ruta de Alembic. Las originales siguen omitidas; no se presentan
+como pruebas Docker aprobadas. JUnit registró 25 casos, sin fallos, y una advertencia no bloqueante de
+reescritura de aserciones de un módulo ya importado. No se modificaron los archivos de pruebas del proyecto.
+
+### Comprobaciones prácticas y resultados
+
+Además de pytest, se registraron **20 comprobaciones prácticas aprobadas y una reproducción del error**.
+Son grupos de comprobaciones del ensayo, no casos pytest adicionales. Se resumen aquí por recorrido:
+
+| Comprobación | Estado y evidencia | Límite o corrección documental |
+|---|---|---|
+| Crear, listar e inspeccionar copia local | Aprobada nativa: `.dump` de 68.500 bytes; comando de listado y `pg_restore --list` correctos. | Nombre, tamaño e índice no garantizan restaurabilidad. |
+| Destino y confirmación | Aprobada nativa: base vacía identificada; código 2 sin `--confirmar`, sin cambios en destino ni origen. | En la vía remota tampoco se descargó antes de confirmar. |
+| Conservación | Aprobada nativa: contenido de 17 tablas comparado antes de nuevas cargas, incluidas cuentas, configuración, umbrales, alertas, notificaciones, acuses y auditoría. | No se limitó a contar filas. |
+| Exclusiones | Aprobada nativa: estructuras de `consulta_semanal` y `medicion` presentes, ambas sin filas tras restaurar. | No es pérdida accidental de datos propios. |
+| Recarga desde archivos | Aprobada nativa: 1.120 consultas y 41.326 mediciones recuperadas, comparadas por contenido sin exigir los mismos IDs internos. | La ingesta añadió una auditoría anual legítima; se conservaron las anteriores. |
+| Emisiones ambientales | Comportamiento confirmado: `--pronostico-mp25` conservó 240 emisiones y añadió otras 240 con hora de recarga. | Se advierte que no reconstruye la fecha de emisión original; debe acordarse si corresponde ejecutar esa opción. |
+| Atomicidad y archivo inválido | Aprobada nativa: fallo SQL por dependencia dejó datos, claves primarias y vista intactos. Archivo inválido rechazado con código 1, sin modificar destino. | No protege de confirmar una base equivocada. |
+| Cifrado | Aprobada: recuperación idéntica con AES-256-GCM; clave incorrecta y archivo alterado rechazados sin archivo descifrado parcial. | Claves exclusivamente de prueba. |
+| R2 | Aprobada simulada: subida, consultas de tamaño/metadatos, descarga, SHA-256, descifrado y restauración real en base temporal. Tamaño incorrecto, objeto ausente y contenido alterado rechazados. | Cliente S3 en memoria, sin endpoint ni autenticación de proveedor reales. |
+| Retención | Local cubierta por pytest; remota simulada: 17 objetos reducidos a 14, eliminando tres antiguos. | No se probó concurrencia ni la restaurabilidad de toda copia retenida. |
+| Credenciales R2 ausentes | Comportamiento confirmado: advertencia, código 0, corrida `exitosa`, `remoto=None`, sin aviso SMTP. | Éxito de la corrida no implica copia externa. |
+| Fallos y avisos | Aprobada simulada: transferencia y clave ausente registradas como fallos; dos avisos capturados y copia local conservada. Pytest cubrió el fallo del propio aviso SMTP. | No acredita entrega externa real. |
+| Salud, permisos y T7/T8 | Aprobada mediante `TestClient`: salud `ok`, jefatura recibe 403 en administración, configuración e historial conservados, incluido el acuse y su fecha. | No fue una revisión visual del navegador ni una reactivación de producción. |
+| SQL y comandos Windows | Aprobados cuatro bloques SQL y creación de base; `-X -P pager=off` y modo de lectura comprobados. `-W` aprobado en terminal interactiva; el lote automatizado usó `-w` en el clúster `trust` aislado. | `-W` no debe usarse en un lote sin terminal; `-w` no desactiva autenticación. |
+| Timeout local | **Error reproducido:** quedó un `.dump` parcial de 17 bytes y el listado lo incluyó. | [Hallazgo abierto](hallazgos_operacion.md#archivo-local-parcial-tras-timeout-de-pg_dump); no se corrigió producción. |
+
+La preparación requirió ajustar el supervisor del clúster y evitar consultas lentas de metadatos de Windows.
+También se ajustaron las comparaciones para distinguir datos restaurados de los registros legítimos que
+añade una recarga. Son ajustes del ensayo, sin cambios en SART. No se repitieron los 22 casos ya aprobados
+ni las 208 pruebas de fase 3.
+
+### Medición de recuperación y alcance
+
+La recuperación local cronometrada tardó **66,297 s**, redondeados a **66,30 s**. Comenzó antes de crear
+la base `sart43_tiempo_b`, con clúster, herramientas, respaldo y archivos sintéticos ya disponibles.
+Incluyó restauración mediante el comando real, recarga desde archivos, comparación de datos y consultas
+de salud, permisos, configuración T7 e historial T8 mediante sus APIs.
+
+Las consultas `psql` documentadas se comprobaron después y no están incluidas en esa medición. Tampoco
+incluye instalar infraestructura, recuperar secretos, descargar fuentes reales o R2, cambiar enrutamiento
+ni poner en servicio todos los componentes. El tiempo mostrado por el comando de restauración no se usó
+como tiempo total. Este ensayo **no garantiza RTO ≤ 2 h en producción ni cumplimiento continuo del RPO de 24 h**.
+
+### Correcciones de cierre documental (4.4)
+
+Se añadieron al manual la advertencia de parciales, los efectos de recargar MP2,5 y DEIS y la distinción
+entre `psql` interactivo y automatizado. Se actualizaron alcance, referencias y estado de validación sin
+repetir comandos operativos. El [hallazgo de timeout](hallazgos_operacion.md) registra evidencia,
+reproducción y propuesta de solución, todavía sin implementar.
+
+### Evidencia local, cierre y pendientes de fase 4
+
+Los artefactos se conservaron fuera de Git, en el directorio de sesión `sart_ops43_8d0b6c71/`, bajo el
+almacenamiento local de artefactos de Codex: `resultado_final.json`, `practical.json`, JUnit `existing.xml`,
+`archive_index.log`, logs de restauración y recarga, `atomic_failure.log`, `timeout_listing.log`,
+`manual_queries.log`, `psql_interactivo.json` y `shutdown_verified.json`. Son evidencia de esta máquina,
+no archivos versionados ni requisitos para instalar SART; no se incorporaron claves, volcados ni datos sintéticos.
+
+El cierre comprobó `pg_ctl status = 3` (sin servidor), ninguna escucha en 28433 y ningún proceso Docker.
+Se detuvo únicamente el clúster temporal y se conservaron los entornos anteriores. En 4.4 Docker siguió
+apagado y no se intervinieron servicios ni bases.
+
+Quedan pendientes:
+
+- Ejecución real de los comandos Docker, incluidos restauración y selección efectiva de contenedor.
+  Las pruebas de construcción de argumentos no sustituyen esa ejecución.
+- Comandos nativos en Linux/macOS y comprobación de instrucciones por otro integrante.
+- R2 real: permisos, autenticación, disponibilidad, capacidad y recuperación del proveedor; SMTP institucional real.
+- Concurrencia de respaldos, corrección del archivo parcial y sus pruebas de regresión.
+- RPO continuo y RTO con volumen, infraestructura y fallos representativos de producción.
+- Acuerdos institucionales sobre custodia de claves, supervisión, reconciliación de operaciones y puesta en servicio.
+
+Este cierre es documental y mantiene esos límites abiertos. No modifica el estado de los TC ni acredita
+validaciones históricas con datos reales.
