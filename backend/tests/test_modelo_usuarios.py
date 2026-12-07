@@ -90,6 +90,7 @@ def test_sin_campos_de_pacientes():
         "suspendida_en",
     }
 
+
 def test_rf9_cuenta_nueva_queda_activa(sesion):
     """RF-9 (pendientes #18): toda cuenta nace activa, sin fecha de suspensión."""
     sesion.add(_usuario())

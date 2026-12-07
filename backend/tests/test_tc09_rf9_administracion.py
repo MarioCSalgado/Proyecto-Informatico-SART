@@ -26,6 +26,7 @@ RUTAS = [
     ("post", "/administracion/usuarios"),
     ("put", "/administracion/usuarios/1/centros"),
     ("delete", "/administracion/usuarios/1"),
+    # Suspensión y reactivación (RF-9, pendientes #67)
     ("get", "/administracion/usuarios/1/aviso-suspension"),
     ("post", "/administracion/usuarios/1/suspension"),
     ("delete", "/administracion/usuarios/1/suspension"),
@@ -179,6 +180,7 @@ def test_rf16_e2_el_administrador_no_se_da_de_baja_a_si_mismo(admin):
     id_admin = admin.get("/administracion/usuarios").json()[0]["id"]
 
     assert admin.delete(f"/administracion/usuarios/{id_admin}").status_code == 409
+
 
 # ---------------------------------------------------------------------------
 # RF-9: suspensión y reactivación (pendientes #67 y #70)

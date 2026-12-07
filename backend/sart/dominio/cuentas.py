@@ -97,6 +97,7 @@ def validar_contrasena(contrasena: str, largo_minimo: int) -> None:
     if len(contrasena) < largo_minimo:
         raise ErrorAltaCuenta(f"La contraseña debe tener al menos {largo_minimo} caracteres.")
 
+
 class ErrorEstadoCuenta(ValueError):
     """La cuenta no admite ese cambio de estado (RF-9, #67). El mensaje se puede mostrar al administrador."""
 

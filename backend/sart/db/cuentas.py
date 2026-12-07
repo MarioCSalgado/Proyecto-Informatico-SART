@@ -168,6 +168,7 @@ def dar_de_baja(sesion: Session, usuario: Usuario, *, autor: Usuario | None = No
     sesion.delete(usuario)
     sesion.commit()
 
+
 def suspender_cuenta(
     sesion: Session, usuario: Usuario, *, autor: Usuario | None = None, ahora: datetime | None = None
 ) -> Usuario:
@@ -176,7 +177,9 @@ def suspender_cuenta(
     Lanza ``ErrorEstadoCuenta`` si es la cuenta del propio autor o si ya está suspendida, sin cambiar nada. La
     auditoría guarda solo el estado y el rol, sin nombre, correo ni motivo (RNF-S-4).
     """
-    revisar_suspension(ya_suspendida=not usuario.activa, es_la_propia=autor is not None and autor.id == usuario.id)
+    revisar_suspension(
+        ya_suspendida=not usuario.activa, es_la_propia=autor is not None and autor.id == usuario.id
+    )
     usuario.suspendida_en = ahora or datetime.now(UTC)
     registrar_auditoria(
         sesion,

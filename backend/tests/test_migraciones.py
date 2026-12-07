@@ -148,6 +148,7 @@ def test_downgrade_deja_la_base_vacia(url_base_temporal):
 
     assert tablas <= {"alembic_version"}
 
+
 def test_0010_las_cuentas_existentes_quedan_activas(url_base_temporal):
     """RF-9 (pendientes #18): la 0010 agrega la suspensión sin suspender a nadie; el downgrade la quita."""
     config = _config(url_base_temporal)
