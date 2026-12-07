@@ -24,14 +24,14 @@ def test_en_local_la_web_y_la_corrida_usan_la_fecha_simulada(monkeypatch):
     monkeypatch.setenv("SART_FECHA_DEMO", LUNES.isoformat())
     monkeypatch.setenv("COOKIE_SEGURA", "false")
 
-    assert fecha_de_hoy() == _hoy(cargar_parametros()) == LUNES
+    assert fecha_de_hoy(cargar_parametros()) == _hoy(cargar_parametros()) == LUNES
 
 
 def test_con_cookie_segura_la_fecha_simulada_se_ignora(monkeypatch):
     monkeypatch.setenv("SART_FECHA_DEMO", LUNES.isoformat())
     monkeypatch.setenv("COOKIE_SEGURA", "true")
 
-    assert fecha_de_hoy() == _hoy(cargar_parametros()) == _hoy_real()
+    assert fecha_de_hoy(cargar_parametros()) == _hoy(cargar_parametros()) == _hoy_real()
 
 
 def test_salud_avisa_que_la_fecha_es_simulada(cliente, monkeypatch):
@@ -45,5 +45,5 @@ def test_salud_avisa_que_la_fecha_es_simulada(cliente, monkeypatch):
 def test_sin_la_variable_rige_el_dia_real(cliente, monkeypatch):
     monkeypatch.delenv("SART_FECHA_DEMO", raising=False)
 
-    assert fecha_de_hoy() == _hoy_real()
+    assert fecha_de_hoy(cargar_parametros()) == _hoy_real()
     assert cliente.get("/salud").json()["componentes"]["fecha"] == "ok"
