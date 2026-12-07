@@ -98,7 +98,9 @@ describe('RF-10 · Historial de alertas', () => {
     })))
 
     const tabla = await screen.findByRole('table', { name: 'Historial de alertas emitidas' })
-    expect(within(tabla).getByRole('columnheader', { name: 'Notificación y acuse' })).toBeInTheDocument()
+    // el acuse (RF-15) va junto al nivel: con 9 columnas, lo último queda fuera de la pantalla
+    expect(within(tabla).getAllByRole('columnheader').map((c) => c.textContent).slice(3, 5))
+      .toEqual(['Nivel', 'Notificación y acuse'])
     const filas = within(tabla).getAllByRole('row').slice(1)
     casos.forEach(([, etiqueta], i) => expect(within(filas[i]!).getByText(etiqueta)).toBeInTheDocument())
     const fechas = Array.from(filas[2]!.querySelectorAll('time')).map((hora) => hora.dateTime)

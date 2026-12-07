@@ -28,7 +28,7 @@ from sart.dominio.alerta_demanda import pronostico_con_margen
 from sart.dominio.pronostico_semanal import esta_desactualizado, semana_en_curso, semana_objetivo
 from sart.dominio.roles import Rol
 from sart.dominio.valores import EstadoCorrida, TipoCentro
-from sart.tareas.semanal import TAREA, ErrorCorridaSemanal, correr_semanal
+from sart.tareas.semanal import TAREA, ErrorCorridaSemanal, ResumenSemanal, correr_semanal
 from sart.tareas.semanas_y_umbrales import recalcular_umbrales
 
 FECHA_CORTE = date(2026, 9, 27)
@@ -312,3 +312,15 @@ def test_rf2_corrida_real_pronostica_31_centros(archivo_base_real, tmp_path):
             assert len(_vigentes(sesion)) == 31
     finally:
         motor.dispose()
+
+
+@pytest.mark.parametrize(
+    ("alertas", "texto"), [(0, "0 alertas emitidas"), (1, "1 alerta emitida"), (2, "2 alertas emitidas")]
+)
+def test_resumen_de_la_corrida_en_singular_o_plural(alertas, texto):
+    """El resumen que se ve en la demo no dice «1 alertas emitidas» (RF-3)."""
+    resumen = ResumenSemanal(
+        fecha_corte=date(2026, 11, 28), objetivo=date(2026, 12, 5), anio=2026, semana=48,
+        desactualizado=False, alertas=alertas,
+    )
+    assert texto in resumen.texto()

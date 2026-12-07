@@ -11,6 +11,8 @@ const RUTAS_API = {
     USUARIOS: "administracion/usuarios",  // GET lista, POST alta (RF-9, RF-16)
     USUARIO: (id: number) => `administracion/usuarios/${id}`,  // DELETE: baja (RF-16 E2)
     CENTROS: (id: number) => `administracion/usuarios/${id}/centros`,  // PUT: centros asignados (RF-9)
+    SUSPENSION: (id: number) => `administracion/usuarios/${id}/suspension`,  // POST suspende, DELETE reactiva (RF-9)
+    AVISO_SUSPENSION: (id: number) => `administracion/usuarios/${id}/aviso-suspension`,  // GET (pendientes #70)
   },
   ACUSE: {
     VER: (token: string) => `acuse/${token}`,  // GET: la alerta y el estado; no registra nada (RF-15)

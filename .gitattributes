@@ -1,0 +1,2 @@
+# El .bat necesita CRLF: con LF, cmd.exe se confunde con las etiquetas y los goto
+*.bat text eol=crlf
