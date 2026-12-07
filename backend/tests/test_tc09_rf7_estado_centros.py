@@ -18,6 +18,7 @@ from sart.api.app import app
 from sart.api.centros import fecha_de_hoy
 from sart.api.dependencias import obtener_sesion_db
 from sart.api.tokens import NOMBRE_COOKIE, emitir_token
+from sart.db import supuestos
 from sart.db.modelos import (
     Auditoria,
     CentroSalud,
@@ -155,6 +156,26 @@ def test_rf7_estado_con_pronostico_intervalo_umbrales_dotacion_y_mp25(api, motor
     semanas = estado["ultimas_semanas"]
     assert len(semanas) == 12 and semanas[-1]["inicio"] == "2026-09-27"
     assert all(s["nivel_observado"] in ("normal", "atencion", "alerta") for s in semanas)
+
+
+def test_rf7_reutiliza_parametros_vigentes_durante_la_solicitud(api, motor, monkeypatch):
+    app.dependency_overrides.pop(fecha_de_hoy)
+    cargar_original = supuestos.cargar_parametros
+    llamadas = 0
+
+    def cargar_contando(*args, **kwargs):
+        nonlocal llamadas
+        llamadas += 1
+        return cargar_original(*args, **kwargs)
+
+    monkeypatch.setattr(supuestos, "cargar_parametros", cargar_contando)
+    try:
+        respuesta = _como(api, motor, Rol.SUBDIRECTOR).get("/centros/estado")
+    finally:
+        app.dependency_overrides[fecha_de_hoy] = lambda: LUNES
+
+    assert respuesta.status_code == 200
+    assert llamadas == 1
 
 
 def test_rnf_s5_sin_datos_de_pacientes_ni_de_cuentas(api, motor):

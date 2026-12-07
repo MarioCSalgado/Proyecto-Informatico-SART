@@ -105,6 +105,31 @@ TC-08 tiene una medición de carga preliminar satisfactoria en `GET /centros/est
 pendiente de realizar con 3–5 participantes. La interfaz de T6 no es requisito: las cuentas de prueba se pueden
 preparar por CLI. Ver `docs/tareas_equipo.md` y `docs/estado_tc.md`.
 
+### Seguimiento TC-08 · 28/11/2026
+
+Corrida local de 300 s con 70 usuarios virtuales y sesiones distintas sobre las rutas RF-7 `/auth/yo`,
+`/referencias` y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global
+de 207 ms (70, 88 y 305 ms por ruta, respectivamente). El arnés ahora ofrece `vista-red`, que solicita la
+pantalla `/red` y sus llamadas API como un flujo por usuario; falta ejecutar la corrida completa de 300 s.
+Después de levantar la aplicación local en `127.0.0.1:8080`, correr
+`.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo`; `-Escenario api` conserva la línea base anterior.
+Una preliminar de 30 s sobre Compose dio 195 solicitudes exitosas y 125 timeouts (6,50 solicitudes/s, p95 de
+solicitudes 10.018 ms y p95 de apertura 30.082 ms), así que no cumple. Diagnosticar la respuesta de la API antes
+de repetir la corrida completa. Resultados y arnés: `docs/estado_tc.md` y `herramientas/pruebas_carga_tc08.mjs`.
+
+### Seguimiento Lighthouse TC-08 · 29/11/2026
+
+Lighthouse CI auditó `/red` con la cuenta demo de Subdirector, en móvil y con 4G simulada: tres corridas,
+Performance 93/94/85, accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y
+CLS 0,018/0/0. Los informes quedan en `web/.lighthouseci/`. TC-08 sigue parcial hasta medir la carga sobre el
+flujo `vista-red`. Comando: `npm --prefix web run lighthouse`.
+
+### Cierre TC-08 · 06/12/2026
+
+`vista-red` de 300 s en Compose con los datos reales, 70 sesiones distintas y la API en 1,0 vCPU (PR #44):
+10,73 solicitudes/s, 0 fallidas, p95 de apertura 282 ms y de `/centros/estado` 247 ms. Con Lighthouse aprobado,
+TC-08 queda cumplido (pendientes #66).
+
 ---
 
 ## Parte 1 · Ordenar los archivos
