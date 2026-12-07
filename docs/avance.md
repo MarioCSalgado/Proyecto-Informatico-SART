@@ -341,6 +341,22 @@ La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior
   intervalo 91,1 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la precisión. Con el panel viejo del
   notebook (27/10) eran 14,86 %, 0,847/0,476, 0,726/0,659 y 0,689/0,685.
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
+- TC-08 (28/11): 70 usuarios virtuales durante 300 s, con sesiones distintas, sobre `/auth/yo`, `/referencias`
+  y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global de 207 ms
+  (70, 88 y 305 ms por ruta, respectivamente). Arnés: `herramientas/pruebas_carga_tc08.mjs`.
+- El arnés TC-08 ahora tiene un escenario `vista-red`: cada usuario virtual solicita `/red`, vuelve a validar su
+  sesión con `/api/auth/yo` y carga referencias y centros por `/api/referencias` y `/api/centros/estado`.
+  Esto mide la vista que presenta los datos de la red, no el envío de boletines por correo (RF-8/TC-18).
+  Ejecutar `.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo` con la aplicación local en
+  `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`.
+- Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
+  accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
+  Informes locales: `web/.lighthouseci/`.
+- Preliminar de `vista-red` (29/11, 30 s, 70 sesiones únicas en Compose): 195 solicitudes exitosas, 125
+  timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumplía los
+  umbrales; se corrigió con el YAML leído con `CSafeLoader` y los parámetros compartidos por solicitud.
+- **TC-08 cumplido (06/12, pendientes #66):** `vista-red` de 300 s con 70 sesiones y la API en 1,0 vCPU:
+  10,73 solicitudes/s, 0 fallidas, p95 de apertura 282 ms y de `/centros/estado` 247 ms.
 - Rollback de Docker (02/12, `docs/resultados/tc13_rollback.md`): de `e3193f6` a `bca21de`, bajando la migración
   0009, en 59 s con caché y 243 s sin caché (≤ 10 min), sin perder filas (TC-13).
 - 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
@@ -353,8 +369,6 @@ La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior
   (supera al GLM y a la semana anterior; no está en el sistema todavía, #64). En MP2,5, el análisis de Open-Meteo
   marcó 7 a 15 µg/m³ en los 7 días altos de 2024–2026 (Kingston: 51 a 63) y un modelo logístico propio cumple la
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
-- TC-08 (avance, no cerrado): 70 usuarios virtuales durante 5 minutos sobre `GET /centros/estado`: 3.209
-  solicitudes, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms (`herramientas/pruebas_carga_tc08.mjs`).
 - Demo E5 (05/12): ensayo completo con datos reales en una copia de `sart_real` (umbral bajado en vivo, corrida
   `--fecha`, correo en Mailpit, acuse y historial). Arreglos que salieron del ensayo (rama
   `fix/correo-y-alerta-repetida`): el correo de RF-5 muestra cifras en formato chileno, la hora de Chile, el nivel
@@ -377,7 +391,7 @@ Las tareas T1 a T12 están integradas. Queda:
 |---|---|
 | Confirmar con el equipo la propuesta de T14 (#22, #34, #38, #40, #42) y pasarla al informe; #18 y #24 están implementadas (#67 a #70) y falta su texto en el informe | T14 |
 | Probar el boletín con la clave real de Anthropic (`ANTHROPIC_API_KEY` en `.env`); sin ella sale la plantilla (#63) | RF-8, TC-18 |
-| TC-08 sobre el boletín y Lighthouse móvil con 4G; TC-10 con 3 a 5 personas | TC-08, TC-10 |
+| TC-10 con 3 a 5 personas (TC-08 ya cumplido, 06/12) | TC-10 |
 | Medir TC-12 en el invierno 2027 con las emisiones que guarde el planificador; acordar el mínimo de días sobre 50 (#61) | RF-4, TC-12 |
 | Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
 | Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
