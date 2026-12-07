@@ -1,5 +1,15 @@
 # Avance del código
 
+## RF-9 / RF-16 · Suspensión y reactivación de cuentas, #18 y #24 (06/12/2026)
+
+Rama `feat/suspension-cuentas`. El administrador suspende y reactiva cuentas desde
+**Administración → Usuarios** sin borrarlas: la cuenta suspendida conserva sus datos, no inicia sesión,
+pierde la sesión abierta y no recibe alertas, boletines ni escalamientos; sus alertas sin confirmar se
+escalan al Subdirector. Migración `0010` (`usuario.suspendida_en`). Decisiones en `pendientes_informe.md`
+(#67 a #70); evidencia en [pruebas_integracion.md](pruebas_integracion.md): backend **754 aprobadas y
+12 omitidas** con PostgreSQL 16, web **86 aprobadas**, y prueba manual con Mailpit. Falta trasladar el
+texto al informe (RF-9, RF-16, RF-5, RF-8, RF-15, RB-2, RNF-S-1, §5.1, §5.3 y §11).
+
 ## RF-3 / RF-9 / RB-3 / RF-10 · Validación general #32/#36, fase 5 (01/12/2026)
 
 Fase 4 validada por la usuaria y guardada en `cc0e895`. Fase 5 validada por la usuaria tras la comprobación visual satisfactoria del 01/12/2026.
@@ -187,7 +197,7 @@ resume qué hay, qué falta y en qué orden seguir. El detalle de cada paso para
 | Entorno | `docker compose up -d --build` levanta base, API, planificador, web (http://localhost:8080) y Mailpit, el correo de la entrega (http://localhost:8025), dentro de 2 vCPU y 3,96 GB; sin despliegue remoto (decisión del 29/11, #63); `docker compose up -d db` sigue sirviendo para desarrollar; la API lee el `.env` sola | RNF-P-1, RNF-P-2, TC-13 | `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `backend/sart/configuracion.py` |
 | Planificador | Respaldo 04:30, ingesta 05:00, pronóstico lunes 06:00, alerta ambiental 07:00, boletín lunes 07:30 y seguimiento de RB-2 cada hora; cada tarea en su proceso; los horarios se leen del YAML en cada vuelta | RNF-P-1, RNF-M-4, TC-13 | `python -m sart.planificador [--mostrar]`, `sart/dominio/planificador.py` (T11, pendientes #57) |
 | Parámetros | Todos los supuestos y umbrales en el YAML; el administrador ajusta solo las claves de `administracion.parametros_editables` y las corridas leen `parametros_vigentes(sesion)` | RNF-M-4, RF-9 | `config/parametros.yaml`, `sart/db/supuestos.py` (pendientes #31) |
-| Cuentas | Alta solo con la aceptación de la finalidad, Argon2id, 3 roles, centros asignados, restablecer clave; todo queda en la auditoría | RF-16, RF-9, RNF-S-1, TC-16 | `python -m sart.cuentas …` |
+| Cuentas | Alta solo con la aceptación de la finalidad, Argon2id, 3 roles, centros asignados, restablecer clave, suspender y reactivar sin borrar la cuenta (#67); todo queda en la auditoría | RF-16, RF-9, RNF-S-1, TC-16 | `python -m sart.cuentas …` |
 | Sesión | JWT en cookie httpOnly, cierre de sesión, MFA con códigos TOTP para administradores (bloqueo tras 5 fallos) | RNF-S-1, RNF-S-2 | `sart/api/auth.py` |
 | Base de datos | 17 tablas: las entidades de §5.1 y las de apoyo (semanas cargadas, umbrales con historia, ajustes de parámetros, corridas, auditoría, dotación sugerida), con 5 migraciones de Alembic | §5.1 | `sart/db/modelos.py`, `migraciones/` |
 | Carga de datos | Catálogo de centros, zonas y estaciones; consultas del DEIS; MP2,5 de SINCA; clima y MP2,5 previsto de Open-Meteo, **desde archivos ya descargados** en `datos/` | RF-1, CI-3 | `python -m sart.catalogo cargar [--prueba]` |
@@ -301,16 +311,35 @@ asociado al revisar. La primera amplía los puntos Open-Meteo y ajusta la selecc
 segunda revisa el período evaluable y documenta una propuesta de muestra mínima. No se incorporaron.
 Coordinar su integración y repetir la regresión conjunta antes de declarar RF-4 validado en producción.
 
+### Respaldo externo de la base de datos · RNF-D-2 / TC-14 (06/12/2026) 
+
+Se implementó un mecanismo de respaldo externo utilizando Cloudflare R2, independiente del proveedor de PostgreSQL. Los respaldos se generan diariamente a las 04:30 (America/Santiago), se cifran mediante AES-256-GCM y se transfieren al almacenamiento remoto.
+
+Durante la subida se comprueba que el tamaño del objeto remoto coincida con el archivo cifrado y que el metadato SHA-256 almacenado coincida con el hash calculado localmente. Esta comprobación del metadato no constituye una verificación independiente del contenido almacenado. Durante la descarga se calcula nuevamente el SHA-256 del archivo recibido y se compara con el metadato remoto. Además, AES-256-GCM permite verificar la autenticidad e integridad del contenido durante el descifrado.
+
+Se configuró una política de conservación de 14 respaldos, tanto locales como remotos. También se implementaron avisos ante fallos del proceso.
+
+La recuperación se probó en una base de datos aislada (`sart_restore_test`), utilizando un respaldo descargado desde R2. La prueba incluyó verificación, descifrado, restauración PostgreSQL y recarga de datos sintéticos.
+
+**Resultado de la prueba:** 89,39 segundos de recuperación total:
+- Descarga, verificación y descifrado: 1,72 s.
+- Restauración PostgreSQL: 1,53 s.
+- Recarga de datos sintéticos: 86,11 s.
+
+La prueba se completó dentro del objetivo de dos horas. Este resultado corresponde al alcance probado y no representa todavía una recuperación integral de todos los servicios de producción.
+
+La antigüedad del último respaldo remoto observado fue de 5 h 53 min, inferior al límite de 24 horas. El horario diario quedó configurado en 04:30; la observación realizada no constituye por sí sola una demostración de cumplimiento continuo del RPO.
+
 ### Cifras verificadas
 
 - 17/11, todo integrado, con PostgreSQL y `datos/`: backend **507 pruebas pasan y 4 se saltan** (Mailpit y las
   tres opcionales de datos reales); cobertura de `sart/dominio` + `sart/tareas` **93 %** (RNF-M-1 pide ≥ 70 %);
   ruff 0 errores. Web: **73 pruebas** con Vitest, lint y build sin errores. Unos 6 minutos.
-- Regresión del backtest 2024–2026 con el panel del notebook: WAPE 14,9 %; k = 0 → precisión 0,85 y sensibilidad
-  0,48; k = 0,4 → 0,73 y 0,66; línea base «semana anterior» → 0,69 y 0,68; cobertura del intervalo 91,1 %.
-- Con el panel que arma el sistema desde el archivo real del DEIS (T1, 17/11): WAPE 14,89 %; k = 0,4 →
-  precisión 0,717 y sensibilidad 0,653; cobertura 91,0 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la
-  precisión (pendientes #58).
+- Regresión del backtest 2024–2026 (04/12, panel regenerado con la señal viral corregida, idéntico al del
+  sistema, datos al 08/11/2026; pendientes #58): WAPE 14,91 % (semana anterior 14,93 %); k = 0 → precisión 0,836
+  y sensibilidad 0,480; k = 0,4 → 0,712 y 0,657; línea base «semana anterior» → 0,683 y 0,683; cobertura del
+  intervalo 91,1 %. Sigue cumpliendo RNF-Q-1 a Q-3, con poco margen en la precisión. Con el panel viejo del
+  notebook (27/10) eran 14,86 %, 0,847/0,476, 0,726/0,659 y 0,689/0,685.
 - Docker: `docker compose build` desde cero en 89 s; `docker compose up` con `/api/salud` en «ok» (TC-13).
 - TC-08 (28/11): 70 usuarios virtuales durante 300 s, con sesiones distintas, sobre `/auth/yo`, `/referencias`
   y `/centros/estado`: 3.230 solicitudes exitosas, 0 fallidas, 10,77 solicitudes/s y p95 global de 207 ms
@@ -322,10 +351,14 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   `127.0.0.1:8080`; la línea base anterior se conserva con `-Escenario api`.
 - Lighthouse TC-08 (29/11): auditoría móvil autenticada de `/red` con tres corridas; Performance 93/94/85,
   accesibilidad 100 en las tres, buenas prácticas 100, LCP 1,4 s, TBT 320/290/570 ms y CLS 0,018/0/0.
-  Informes locales: `web/.lighthouseci/`. Sigue pendiente ejecutar el escenario de carga `vista-red`.
+  Informes locales: `web/.lighthouseci/`.
 - Preliminar de `vista-red` (29/11, 30 s, 70 sesiones únicas en Compose): 195 solicitudes exitosas, 125
-  timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumple los
-  umbrales; TC-08 sigue abierto y requiere diagnosticar la respuesta de la API antes de repetir los 300 s.
+  timeouts, 6,50 solicitudes/s, p95 de solicitudes 10.018 ms y p95 de apertura 30.082 ms. No cumplía los
+  umbrales; se corrigió con el YAML leído con `CSafeLoader` y los parámetros compartidos por solicitud.
+- **TC-08 cumplido (06/12, pendientes #66):** `vista-red` de 300 s con 70 sesiones y la API en 1,0 vCPU:
+  10,73 solicitudes/s, 0 fallidas, p95 de apertura 282 ms y de `/centros/estado` 247 ms.
+- Rollback de Docker (02/12, `docs/resultados/tc13_rollback.md`): de `e3193f6` a `bca21de`, bajando la migración
+  0009, en 59 s con caché y 243 s sin caché (≤ 10 min), sin perder filas (TC-13).
 - 27/11, con los datos públicos reales descargados ese día (33 centros, `docs/resultados/`): el GLM
   quasi-Poisson da WAPE 14,90 %, precisión 0,709 y sensibilidad 0,652 en 2024 al 15/11/2026; la Binomial
   Negativa, 14,74 %, 0,743 y 0,641; la semana anterior, 14,87 %, 0,683 y 0,681 (se mantiene el quasi-Poisson,
@@ -336,6 +369,19 @@ Coordinar su integración y repetir la regresión conjunta antes de declarar RF-
   (supera al GLM y a la semana anterior; no está en el sistema todavía, #64). En MP2,5, el análisis de Open-Meteo
   marcó 7 a 15 µg/m³ en los 7 días altos de 2024–2026 (Kingston: 51 a 63) y un modelo logístico propio cumple la
   sensibilidad de TC-12 (0,57) con precisión 0,05: RF-4 sigue con SINCA (#65).
+- Demo E5 (05/12): ensayo completo con datos reales en una copia de `sart_real` (umbral bajado en vivo, corrida
+  `--fecha`, correo en Mailpit, acuse y historial). Arreglos que salieron del ensayo (rama
+  `fix/correo-y-alerta-repetida`): el correo de RF-5 muestra cifras en formato chileno, la hora de Chile, el nivel
+  con la etiqueta de RF-7 («ALERTA») y singular o plural; y repetir la corrida no duplica la alerta en el historial
+  (pendientes #29).
+  En el ensayo en el navegador, «Mi centro» decía «Pronóstico desactualizado» justo después de la alerta (la
+  corrida simulaba el lunes y la web usaba el día real): `SART_FECHA_DEMO` fija el mismo «hoy» para la web y la
+  corrida, solo en local (como el código MFA de desarrollo) y avisado en `/salud`. El texto de la alerta ya no
+  dice «percentil 90» cuando el umbral lo fijó el administrador (RF-9).
+- 05/12, licencias de las fuentes (`docs/licencias_fuentes.md`, para el capítulo de ética): DEIS urgencias
+  CC BY-NC, establecimientos CC0, SINCA sin licencia publicada (datos preliminares), Open-Meteo CC BY 4.0 con la
+  API gratuita solo no comercial, OpenStreetMap ODbL. Se agregó Copernicus a las citas del CSV y del boletín, un
+  pie con las fuentes y sus licencias en todas las pantallas, y el mapa sigue la política de teselas de OSM.
 
 ## Qué falta
 
@@ -343,16 +389,16 @@ Las tareas T1 a T12 están integradas. Queda:
 
 | Falta | IDs |
 |---|---|
-| Confirmar con el equipo la propuesta de T14 (#18, #22, #24, #34, #38, #40, #42) y pasarla al informe | T14 |
+| Confirmar con el equipo la propuesta de T14 (#22, #34, #38, #40, #42) y pasarla al informe; #18 y #24 están implementadas (#67 a #70) y falta su texto en el informe | T14 |
 | Probar el boletín con la clave real de Anthropic (`ANTHROPIC_API_KEY` en `.env`); sin ella sale la plantilla (#63) | RF-8, TC-18 |
-| TC-08 sobre el boletín y Lighthouse móvil con 4G; TC-10 con 3 a 5 personas | TC-08, TC-10 |
+| TC-10 con 3 a 5 personas (TC-08 ya cumplido, 06/12) | TC-10 |
 | Medir TC-12 en el invierno 2027 con las emisiones que guarde el planificador; acordar el mínimo de días sobre 50 (#61) | RF-4, TC-12 |
 | Decidir si la corrida semanal pasa al ensamble GLM + gradient boosting (#64) y si TC-12 exige también una precisión mínima (#65); medir el atraso real de SINCA | RF-2, RF-4, TC-03, TC-12 |
 | Decidir con el equipo si TC-03 se reformula (el modelo empata en WAPE con la semana anterior y gana en la alerta, #60) y si conviene revisar k o los umbrales al inicio del invierno (#62) | TC-03, RF-3 |
-| Cronometrar el rollback de Docker (≤ 10 min) | TC-13 |
-| Decidir si se acepta la señal viral del panel real (pendientes #58) | RF-1, RF-2 |
+| Pasar las cifras nuevas de la señal viral al informe, §2.7 (pendientes #58; Daniel aprobó el criterio en #38) | RF-1, RF-2 |
 
 Cada fila está detallada en `docs/tareas_equipo.md` y `docs/pendientes_informe.md`.
+Las decisiones del modelo (#60, #61, #62, #64, #65) tienen opciones y recomendación en `docs/decisiones_modelo.md`.
 
 ## Decisiones ya tomadas
 
@@ -369,6 +415,8 @@ Están anotadas en `docs/pendientes_informe.md` para pasarlas al informe. Las pr
   repite la corrida de la misma semana, solo se notifica si el nivel sube.
 - **Dotación y nivel guardados (#39):** cada pronóstico guarda su nivel, el umbral y el k usados, y su dotación
   con los supuestos; un ajuste posterior del administrador no cambia lo ya recomendado.
+- **#18 y #24 (06/12):** suspensión y reactivación manual por el administrador; la cuenta suspendida conserva
+  sus datos, no entra al sistema ni recibe alertas, y sus alertas sin confirmar se escalan al Subdirector (#67 a #70).
 - **Semana pronosticada y RF-3 E2 (#41):** se pronostica la semana siguiente a la fecha de corte; si no es la
   semana en curso, el pronóstico se guarda sin emitir alertas.
 
@@ -377,7 +425,6 @@ Están anotadas en `docs/pendientes_informe.md` para pasarlas al informe. Las pr
 Hay una propuesta para cada una en `docs/pendientes_informe.md` (T14, 17/11), por confirmar.
 
 - **#34:** ¿la página de acuse exige iniciar sesión (recomendado) o basta el enlace? El código usa la recomendada mientras se decide (#50).
-- **#18 y #24:** ¿se puede desactivar una cuenta sin borrarla (por ejemplo, durante una licencia)?
 - **#22:** la tarjeta «Virus circulando (ISP)» del diseño no tiene fuente ni requisito: ¿se agrega o se saca?
 - **#38:** dónde se copian los respaldos en producción y quién lo revisa.
 - **#40:** horas de funcionamiento de un SUR (hoy queda sin dotación sugerida).

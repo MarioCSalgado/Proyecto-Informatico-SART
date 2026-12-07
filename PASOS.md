@@ -124,6 +124,12 @@ Performance 93/94/85, accesibilidad 100 en las tres, buenas prácticas 100, LCP 
 CLS 0,018/0/0. Los informes quedan en `web/.lighthouseci/`. TC-08 sigue parcial hasta medir la carga sobre el
 flujo `vista-red`. Comando: `npm --prefix web run lighthouse`.
 
+### Cierre TC-08 · 06/12/2026
+
+`vista-red` de 300 s en Compose con los datos reales, 70 sesiones distintas y la API en 1,0 vCPU (PR #44):
+10,73 solicitudes/s, 0 fallidas, p95 de apertura 282 ms y de `/centros/estado` 247 ms. Con Lighthouse aprobado,
+TC-08 queda cumplido (pendientes #66).
+
 ---
 
 ## Parte 1 · Ordenar los archivos
@@ -192,13 +198,14 @@ Orden de trabajo:
 ## Parte 6 · Prueba de regresión del modelo
 
 > **Hecha (14/11): reproduce todas las cifras con el panel del notebook (`datos/procesados/panel_semanal.parquet`). Opción C del modelo. Quedan pendientes las rutas del notebook (ver la parte 8).**
+> **04/12: cifras actualizadas al panel regenerado con la señal viral corregida (pendientes #58).**
 
 - Migra el ajuste del GLM quasi-Poisson y la predicción a `sart/dominio`.
 - Agrega una prueba de regresión del backtest 2024–2026 con los datos reales de `datos/`. Debe reproducir:
   - WAPE 14,9 %;
-  - con k = 0: precisión 0,85 y sensibilidad 0,48;
-  - con k = 0,4: precisión 0,73 y sensibilidad 0,66;
-  - línea base «semana anterior»: precisión 0,69 y sensibilidad 0,68.
+  - con k = 0: precisión 0,84 y sensibilidad 0,48;
+  - con k = 0,4: precisión 0,71 y sensibilidad 0,66;
+  - línea base «semana anterior»: precisión 0,68 y sensibilidad 0,68.
 - Si no da igual, explícame la diferencia antes de cambiar nada.
 - Marca la prueba para que se salte cuando `datos/` no esté (en CI solo hay `datos/prueba/`).
 

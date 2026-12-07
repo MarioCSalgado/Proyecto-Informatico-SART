@@ -411,27 +411,31 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   overflow: hidden; border: 1px solid var(--borde); border-radius: var(--radio-bloque);
 }
 .mapa-centros__lienzo { width: 100%; height: clamp(320px, 55vh, 480px); }
-.mapa-centros__rotulo.leaflet-tooltip {
-  padding: 2px 6px; border: 1px solid currentColor; border-radius: var(--radio-pildora);
-  background: var(--superficie); font-family: var(--fuente-texto); font-size: 0.72rem; font-weight: 700;
-  white-space: nowrap;
+/* Punto del mapa: la forma dice el nivel (RNF-U-1); el color la refuerza. También en la leyenda. */
+.mapa-centros__punto {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none;
+  border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  color: #fff; font-family: var(--fuente-texto); font-size: 0.8rem; font-weight: 800; line-height: 1;
+  &.leaflet-marker-icon { display: grid; } /* leaflet.css los deja en display: block */
 }
-.mapa-centros__rotulo--normal { color: var(--normal-texto); }
-.mapa-centros__rotulo--atencion { color: var(--atencion-texto); }
-.mapa-centros__rotulo--alerta { color: var(--alerta-texto); }
-.mapa-centros__rotulo--sin-nivel { color: var(--texto-medio); }
+.mapa-centros__punto--normal { background: var(--normal-texto); }
+.mapa-centros__punto--atencion { background: var(--atencion-texto); }
+.mapa-centros__punto--sin-nivel { background: var(--texto-medio); }
+.mapa-centros__punto--alerta {
+  /* triángulo: sin borde redondo, con un contorno blanco hecho con drop-shadow (clip-path corta el borde) */
+  border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px rgb(0 0 0 / 60%));
+  &::before {
+    content: ''; grid-area: 1 / 1; width: 24px; height: 22px; background: var(--alerta-texto);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  /* clip-path pinta el triángulo encima del texto: el «!» necesita su propia capa */
+  > span { grid-area: 1 / 1; padding-top: 6px; position: relative; }
+}
 .mapa-centros__leyenda {
   display: flex; flex-wrap: wrap; gap: 10px 20px; list-style: none; margin: 16px 0 0; padding: 0;
   li { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
 }
-.mapa-centros__muestra {
-  width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%;
-  box-shadow: 0 0 0 1px currentColor; background: currentColor;
-}
-.mapa-centros__muestra--normal { color: var(--normal-texto); }
-.mapa-centros__muestra--atencion { color: var(--atencion-texto); }
-.mapa-centros__muestra--alerta { color: var(--alerta-texto); }
-.mapa-centros__muestra--sin-nivel { color: var(--texto-medio); }
 .mapa-centros__vacio, .mapa-centros__aviso {
   margin-top: 16px; padding: 12px 16px; border-radius: var(--radio-bloque);
   background: var(--superficie-suave); color: var(--texto-medio);
@@ -632,6 +636,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   legend { padding: 0 6px; color: var(--texto-titulo); font-weight: 600; }
 }
 .casillas__opcion { display: flex; align-items: center; gap: 10px; min-height: 32px; input { width: 18px; height: 18px; } }
+/* Estado de la cuenta (RF-9, pendientes #67): con texto, no solo color (RNF-U-1); colores neutros, para no
+   confundirlo con los niveles de alerta */
+.etiqueta-estado {
+  display: inline-flex; align-items: center; padding: 2px 10px; border: 1px solid; border-radius: var(--radio-pildora);
+  font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+}
+.etiqueta-estado--activa { background: var(--lavado-teal); border-color: var(--teal-claro); color: var(--teal-texto); }
+.etiqueta-estado--suspendida {
+  background: var(--superficie-suave); border-color: var(--borde-fuerte); border-style: dashed; color: var(--texto-medio);
+}
+.tabla__fila--suspendida th { color: var(--texto-medio); }
+.aviso-suspension {
+  margin-top: 16px;
+  ul { margin: 6px 0 8px; padding-left: 20px; }
+  p { margin: 0; }
+}
 .finalidad p { margin: 6px 0 10px; }
 .finalidad__titulo { font-size: 1rem; color: var(--texto-titulo); }
 .acciones { display: flex; flex-wrap: wrap; gap: 16px; }

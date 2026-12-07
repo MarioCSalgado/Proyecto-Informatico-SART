@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from sart.api.dependencias import ParametrosVigentes, SesionDB, UsuarioActual
+from sart.configuracion import fecha_demo, obtener_configuracion
 from sart.db.auditoria import registrar_auditoria
 from sart.db.estado_centros import centros_visibles, estado_de_centros
 from sart.db.modelos import CentroSalud
@@ -104,8 +105,9 @@ class EstadoCentro(BaseModel):
 
 
 def fecha_de_hoy(parametros: ParametrosVigentes) -> date:
-    """Hoy en la zona horaria de SART. Es una dependencia para que las pruebas fijen el día."""
-    return pd.Timestamp.now(tz=parametros["zona_horaria"]).date()
+    """Hoy en la zona horaria de SART, o el día simulado de la demo (``fecha_demo``). Es una dependencia
+    para que las pruebas fijen el día."""
+    return fecha_demo(obtener_configuracion()) or pd.Timestamp.now(tz=parametros["zona_horaria"]).date()
 
 
 Hoy = Annotated[date, Depends(fecha_de_hoy)]

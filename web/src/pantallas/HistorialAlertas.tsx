@@ -9,9 +9,10 @@ import {
 } from '../servicios/alertas.ts'
 import { entero, rangoSemana } from '../utilidades/formato.ts'
 
+// El acuse (RF-15) va junto al nivel: con 9 columnas, en una pantalla de notebook lo último queda fuera de vista.
 const COLUMNAS = [
-  'Centro', 'Emisión', 'Semana objetivo', 'Nivel', 'Pronóstico', 'Consultas observadas', 'Comparación', 'Dotación sugerida',
-  'Notificación y acuse',
+  'Centro', 'Emisión', 'Semana objetivo', 'Nivel', 'Notificación y acuse', 'Pronóstico', 'Consultas observadas',
+  'Comparación', 'Dotación sugerida',
 ]
 const FECHA_LOCAL = new Intl.DateTimeFormat('es-CL', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago',
@@ -68,6 +69,7 @@ function FilaAlerta({ alerta }: { alerta: AlertaHistorica }) {
         <span className="tabla__rango">{rangoSemana(pronostico.inicio_semana)}</span>
       </td>
       <td><NivelAlerta nivel={nivel} /></td>
+      <td><Notificaciones datos={alerta.notificaciones} /></td>
       <td className="tabla__numero">
         {entero(pronostico.valor)}
         <span className="tabla__rango">{entero(pronostico.limite_inferior)}–{entero(pronostico.limite_superior)}</span>
@@ -84,7 +86,6 @@ function FilaAlerta({ alerta }: { alerta: AlertaHistorica }) {
           </>
         ) : <span className="tabla__sin-dato">Sin dotación registrada</span>}
       </td>
-      <td><Notificaciones datos={alerta.notificaciones} /></td>
     </tr>
   )
 }

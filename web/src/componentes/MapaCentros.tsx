@@ -1,17 +1,32 @@
 import { useEffect, useMemo } from 'react'
-import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { divIcon } from 'leaflet'
+import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import type { EstadoCentro, NivelAlerta } from '../tipos/index.ts'
 import 'leaflet/dist/leaflet.css'
 
 type Posicion = [number, number]
 
-const NIVELES: Record<NivelAlerta, { etiqueta: string; color: string }> = {
-  normal: { etiqueta: 'Normal', color: '#1d6b45' },
-  atencion: { etiqueta: 'Atención', color: '#7c5a00' },
-  alerta: { etiqueta: 'Alerta', color: '#ad430c' },
+// RNF-U-1: el nivel va en la forma del punto (círculo con visto, círculo con «!», triángulo con «!»), como
+// IconoNivel, y no en rótulos de texto: con 33 centros los rótulos se tapaban entre sí en Concepción.
+const NIVELES: Record<NivelAlerta, { etiqueta: string; simbolo: string }> = {
+  normal: { etiqueta: 'Normal', simbolo: '✓' },
+  atencion: { etiqueta: 'Atención', simbolo: '!' },
+  alerta: { etiqueta: 'Alerta', simbolo: '!' },
 }
 
-const SIN_NIVEL = { etiqueta: 'Sin nivel', color: '#687584' }
+const SIN_NIVEL = { etiqueta: 'Sin nivel', simbolo: '?' }
+
+const ICONOS = Object.fromEntries(
+  (['normal', 'atencion', 'alerta', 'sin-nivel'] as const).map((clave) => [
+    clave,
+    divIcon({
+      className: `mapa-centros__punto mapa-centros__punto--${clave}`,
+      html: `<span aria-hidden="true">${clave === 'sin-nivel' ? SIN_NIVEL.simbolo : NIVELES[clave].simbolo}</span>`,
+      iconSize: [22, 22],
+      popupAnchor: [0, -11],
+    }),
+  ]),
+)
 
 function ajustarVista(posiciones: Posicion[]) {
   const latitudes = posiciones.map(([latitud]) => latitud)
@@ -78,8 +93,8 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
           className="mapa-centros__lienzo"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <AjustarVista posiciones={posiciones} />
           {centrosConPosicion.map((estado) => {
@@ -88,27 +103,21 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
             const posicion: Posicion = [estado.centro.latitud, estado.centro.longitud]
 
             return (
-              <CircleMarker
+              <Marker
                 key={estado.centro.codigo_deis}
-                center={posicion}
-                radius={8}
-                pathOptions={{ color: '#fff', weight: 2, fillColor: estilo.color, fillOpacity: 1 }}
+                position={posicion}
+                icon={ICONOS[nivel ?? 'sin-nivel']!}
+                // donde los puntos se juntan (Concepción), la Alerta y la Atención quedan encima de los Normal
+                zIndexOffset={nivel === 'alerta' ? 2000 : nivel === 'atencion' ? 1000 : 0}
+                title={`${estado.centro.nombre}: ${estilo.etiqueta}`}
               >
-                <Tooltip
-                  permanent
-                  direction="top"
-                  offset={[0, -8]}
-                  className={`mapa-centros__rotulo mapa-centros__rotulo--${nivel ?? 'sin-nivel'}`}
-                >
-                  {estilo.etiqueta}
-                </Tooltip>
                 <Popup>
                   <strong>{estado.centro.nombre}</strong>
                   <p>{estado.centro.comuna} · {estado.centro.tipo}</p>
                   <p>Nivel: {estilo.etiqueta}</p>
                   <p>Estación asignada: {estado.centro.estacion_asignada}</p>
                 </Popup>
-              </CircleMarker>
+              </Marker>
             )
           })}
         </MapContainer>
@@ -121,13 +130,20 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
       <ul className="mapa-centros__leyenda" aria-label="Leyenda del mapa">
         {(Object.entries(NIVELES) as [NivelAlerta, (typeof NIVELES)[NivelAlerta]][]).map(([nivel, estilo]) => (
           <li key={nivel}>
-            <span className={`mapa-centros__muestra mapa-centros__muestra--${nivel}`} aria-hidden="true" />
+            <span className={`mapa-centros__punto mapa-centros__punto--${nivel}`} aria-hidden="true">
+              <span>{estilo.simbolo}</span>
+            </span>
             {estilo.etiqueta}
           </li>
         ))}
-        <li><span className="mapa-centros__muestra mapa-centros__muestra--sin-nivel" aria-hidden="true" />Sin nivel</li>
+        <li>
+          <span className="mapa-centros__punto mapa-centros__punto--sin-nivel" aria-hidden="true">
+            <span>{SIN_NIVEL.simbolo}</span>
+          </span>
+          Sin nivel
+        </li>
       </ul>
-      <p className="nota">Selecciona un punto para ver el centro y su estación asignada. Mapa base: OpenStreetMap.</p>
+      <p className="nota">Pasa el cursor sobre un punto para ver el centro; selecciónalo para ver su estación asignada. Mapa base: OpenStreetMap.</p>
     </div>
   )
 }

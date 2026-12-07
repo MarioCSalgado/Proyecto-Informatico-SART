@@ -1,7 +1,7 @@
 import { isAxiosError } from "axios";
 import clienteApi from "./clienteApi.ts";
 import RUTAS_API from "./rutasApi.ts";
-import type { AltaCuenta, Cuenta } from "../tipos/index.ts";
+import type { AltaCuenta, AvisoSuspension, Cuenta } from "../tipos/index.ts";
 
 // Servicio de RF-9 y RF-16. Solo el administrador llega aquí; la API niega a los demás (TC-09).
 
@@ -27,4 +27,19 @@ export async function asignarCentros(id: number, centros: number[]): Promise<Cue
 
 export async function darDeBaja(id: number): Promise<void> {
     await clienteApi.delete(RUTAS_API.ADMINISTRACION.USUARIO(id));
+}
+
+/** Qué centros quedan sin jefatura activa o si se queda sin Subdirector, antes de confirmar (pendientes #70). */
+export async function obtenerAvisoSuspension(id: number): Promise<AvisoSuspension> {
+    return (await clienteApi.get(RUTAS_API.ADMINISTRACION.AVISO_SUSPENSION(id))).data;
+}
+
+/** Suspende la cuenta sin borrarla (RF-9, pendientes #67). */
+export async function suspenderCuenta(id: number): Promise<Cuenta> {
+    return (await clienteApi.post(RUTAS_API.ADMINISTRACION.SUSPENSION(id))).data;
+}
+
+/** Reactiva una cuenta suspendida (RF-9, pendientes #67). */
+export async function reactivarCuenta(id: number): Promise<Cuenta> {
+    return (await clienteApi.delete(RUTAS_API.ADMINISTRACION.SUSPENSION(id))).data;
 }

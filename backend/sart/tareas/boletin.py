@@ -37,7 +37,7 @@ from sart.tareas.notificaciones import Transportador, enviar_correo_smtp
 from sart.tareas.seguimiento import enviar_con_reintentos
 
 ACCION = "enviar_boletin"
-FUENTES = "Fuentes: DEIS (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo."
+FUENTES = "Fuentes: DEIS (datos abiertos, licencia CC BY-NC), SINCA y Open-Meteo (con datos de Copernicus)."
 
 
 def _clave(anio: int, semana: int, usuario: Usuario) -> str:
@@ -67,7 +67,9 @@ def enviar_boletin(
     resultado = {"enviados": 0, "ya_enviados": 0, "sin_pronostico": 0, "correos_fallidos": 0, "con_llm": 0}
 
     for usuario in todos:
-        if usuario.rol not in (Rol.JEFATURA, Rol.SUBDIRECTOR):
+        # La suspendida no recibe el boletín (RF-9, pendientes #68); igual entra en ``cuentas``, para que su
+        # nombre y su correo tampoco lleguen al LLM.
+        if usuario.rol not in (Rol.JEFATURA, Rol.SUBDIRECTOR) or not usuario.activa:
             continue
         estados = [
             e

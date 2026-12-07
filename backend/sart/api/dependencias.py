@@ -70,7 +70,9 @@ def usuario_actual(
     except TokenInvalido:
         raise SIN_SESION from None
     usuario = sesion.get(Usuario, usuario_id)
-    if usuario is None:  # cuenta dada de baja (RF-16 E2)
+    # Cuenta dada de baja (RF-16 E2) o suspendida (RF-9, pendientes #69): la cookie que quedó en el navegador
+    # deja de servir en la solicitud siguiente, sin esperar a que venza el token.
+    if usuario is None or not usuario.activa:
         raise SIN_SESION
     return usuario
 

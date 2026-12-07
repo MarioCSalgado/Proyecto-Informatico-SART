@@ -36,7 +36,17 @@ export type Cuenta = {
   correo: string;
   rol: RolCuenta;
   mfa_activo: boolean;
+  estado: EstadoCuenta;            // RF-9 (pendientes #67): la suspendida conserva sus datos, sin acceso ni alertas
+  suspendida_en: string | null;    // fecha ISO de la suspensión
   centros: { codigo_deis: number; nombre: string }[];
+};
+
+export type EstadoCuenta = 'activa' | 'suspendida';
+
+/** Lo que queda sin responsable activo si se suspende una cuenta (pendientes #70). Solo informa. */
+export type AvisoSuspension = {
+  centros_sin_jefatura: { codigo_deis: number; nombre: string }[];
+  sin_subdirector: boolean;
 };
 
 /** Datos de un alta (RF-16): sin la aceptación de la versión vigente, la API no crea nada. */

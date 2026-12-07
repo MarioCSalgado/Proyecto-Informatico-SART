@@ -161,7 +161,7 @@ describe('Administración', () => {
 
     const usuarios = await screen.findByRole('table', { name: /Usuarios y permisos/ })
     expect(within(usuarios).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      'Usuario / correo', 'Rol', 'Centro o alcance', 'Acción',
+      'Usuario / correo', 'Rol', 'Centro o alcance', 'Estado', 'Acción',
     ])
 
     await usuario.click(screen.getByRole('tab', { name: 'Umbrales' }))

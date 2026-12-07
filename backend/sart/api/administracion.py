@@ -9,21 +9,34 @@ cambio queda en la auditoría sin nombre ni correo (RNF-S-4).
   se guarda nada (RF-16 E1, TC-16).
 - ``PUT /administracion/usuarios/{id}/centros``: reemplaza los centros asignados (RF-9).
 - ``DELETE /administracion/usuarios/{id}``: baja; borra la cuenta y sus datos de contacto (RF-16 E2).
+- ``GET /administracion/usuarios/{id}/aviso-suspension``: qué queda sin responsable activo si se suspende
+  (pendientes #70); la web lo muestra antes de confirmar.
+- ``POST /administracion/usuarios/{id}/suspension``: suspende la cuenta sin borrarla (RF-9, pendientes #67).
+- ``DELETE /administracion/usuarios/{id}/suspension``: la reactiva. Suspender la propia cuenta, suspender una
+  ya suspendida o reactivar una activa da 409.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from sart.api.dependencias import SesionDB, requiere_rol
-from sart.db.cuentas import asignar_centros, buscar_centros, dar_de_alta, dar_de_baja
+from sart.db.cuentas import (
+    asignar_centros,
+    aviso_de_suspension,
+    buscar_centros,
+    dar_de_alta,
+    dar_de_baja,
+    reactivar_cuenta,
+    suspender_cuenta,
+)
 from sart.db.modelos import Usuario
-from sart.dominio.cuentas import Aceptacion, ErrorAltaCuenta
+from sart.dominio.cuentas import Aceptacion, ErrorAltaCuenta, ErrorEstadoCuenta
 from sart.dominio.roles import Rol
 
 router = APIRouter(prefix="/administracion", tags=["administracion"])
@@ -42,7 +55,16 @@ class Cuenta(BaseModel):
     correo: str
     rol: Rol
     mfa_activo: bool
+    estado: Literal["activa", "suspendida"]  # RF-9, pendientes #67
+    suspendida_en: datetime | None
     centros: list[CentroAsignado]
+
+
+class AvisoSuspension(BaseModel):
+    """Lo que queda sin responsable activo si se suspende la cuenta (pendientes #70). Solo informa."""
+
+    centros_sin_jefatura: list[CentroAsignado]
+    sin_subdirector: bool
 
 
 class AltaCuenta(BaseModel):
@@ -66,6 +88,8 @@ def _cuenta(usuario: Usuario) -> Cuenta:
         correo=usuario.correo,
         rol=usuario.rol,
         mfa_activo=usuario.mfa_activado_en is not None,
+        estado="activa" if usuario.activa else "suspendida",
+        suspendida_en=usuario.suspendida_en,
         centros=[
             CentroAsignado(codigo_deis=c.codigo_deis, nombre=c.nombre)
             for c in sorted(usuario.centros, key=lambda c: c.codigo_deis)
@@ -128,3 +152,31 @@ def dar_baja(usuario_id: int, sesion: SesionDB, autor: Administrador) -> Respons
         raise HTTPException(status.HTTP_409_CONFLICT, "No puede dar de baja su propia cuenta.")
     dar_de_baja(sesion, usuario, autor=autor)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/usuarios/{usuario_id}/aviso-suspension")
+def avisar_suspension(usuario_id: int, sesion: SesionDB, _: Administrador) -> AvisoSuspension:
+    aviso = aviso_de_suspension(sesion, _buscar(sesion, usuario_id))
+    centros = sorted(buscar_centros(sesion, aviso.centros_sin_jefatura), key=lambda c: c.codigo_deis)
+    return AvisoSuspension(
+        centros_sin_jefatura=[CentroAsignado(codigo_deis=c.codigo_deis, nombre=c.nombre) for c in centros],
+        sin_subdirector=aviso.sin_subdirector,
+    )
+
+
+@router.post("/usuarios/{usuario_id}/suspension")
+def suspender(usuario_id: int, sesion: SesionDB, autor: Administrador) -> Cuenta:
+    usuario = _buscar(sesion, usuario_id)
+    try:
+        return _cuenta(suspender_cuenta(sesion, usuario, autor=autor))
+    except ErrorEstadoCuenta as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
+
+
+@router.delete("/usuarios/{usuario_id}/suspension")
+def reactivar(usuario_id: int, sesion: SesionDB, autor: Administrador) -> Cuenta:
+    usuario = _buscar(sesion, usuario_id)
+    try:
+        return _cuenta(reactivar_cuenta(sesion, usuario, autor=autor))
+    except ErrorEstadoCuenta as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None

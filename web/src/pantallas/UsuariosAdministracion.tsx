@@ -6,16 +6,29 @@ import { BloqueCarga } from '../componentes/BloqueCarga.tsx'
 import { TablaVacia } from '../componentes/TablaVacia.tsx'
 import { useSesion } from '../contexto/sesion.tsx'
 import { useReferencias } from '../hooks/useReferencias.ts'
-import { asignarCentros, crearCuenta, darDeBaja, listarCuentas, mensajeDeError } from '../servicios/administracion.ts'
+import {
+  asignarCentros,
+  crearCuenta,
+  darDeBaja,
+  listarCuentas,
+  mensajeDeError,
+  obtenerAvisoSuspension,
+  reactivarCuenta,
+  suspenderCuenta,
+} from '../servicios/administracion.ts'
 import { obtenerEstadoCentros } from '../servicios/centros.ts'
-import type { Cuenta, RolCuenta } from '../tipos/index.ts'
+import type { AvisoSuspension, Cuenta, EstadoCuenta, RolCuenta } from '../tipos/index.ts'
 
 const ETIQUETA_ROL: Record<RolCuenta, string> = {
   jefatura: 'Jefatura',
   subdirector: 'Subdirector',
   administrador: 'Administrador',
 }
-const COLUMNAS = ['Usuario / correo', 'Rol', 'Centro o alcance', 'Acción']
+const ETIQUETA_ESTADO: Record<EstadoCuenta, string> = { activa: 'Activa', suspendida: 'Suspendida' }
+const COLUMNAS = ['Usuario / correo', 'Rol', 'Centro o alcance', 'Estado', 'Acción']
+const FECHA = new Intl.DateTimeFormat('es-CL', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Santiago',
+})
 
 type Centro = { codigo_deis: number; nombre: string }
 
@@ -165,14 +178,130 @@ function DialogoCentros({ cuenta, centros, cerrar, guardada }: {
   )
 }
 
-// Pestaña «Usuarios» de Administración (RF-9, RF-16). Sin columna «Estado»: la baja borra la cuenta
-// (pendientes #18 y #24).
+// Suspensión de una cuenta (RF-9, pendientes #67 y #70). Antes de confirmar muestra qué queda sin responsable
+// activo; solo avisa, no bloquea: el Subdirector recibe todas las alertas y una suspensión puede ser urgente.
+function DialogoSuspender({ cuenta, cerrar, suspendida }: {
+  cuenta: Cuenta; cerrar: () => void; suspendida: () => void
+}) {
+  const [aviso, setAviso] = useState<AvisoSuspension | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    obtenerAvisoSuspension(cuenta.id).then(setAviso).catch((e) => setError(mensajeDeError(e)))
+  }, [cuenta.id])
+
+  const confirmar = async () => {
+    setEnviando(true)
+    setError(null)
+    try {
+      await suspenderCuenta(cuenta.id)
+      suspendida()
+    } catch (e) {
+      setError(mensajeDeError(e))
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <Dialog open onClose={cerrar} aria-labelledby="titulo-suspender" fullWidth maxWidth="sm">
+      <DialogTitle id="titulo-suspender">Suspender a {cuenta.nombre}</DialogTitle>
+      <DialogContent>
+        <ErrorFormulario mensaje={error} />
+        <p>
+          No podrá iniciar sesión ni recibirá alertas ni boletines. Su cuenta, sus centros y su historial se
+          conservan, y puede reactivarla en cualquier momento.
+        </p>
+        {aviso === null && !error && <BloqueCarga alto="2rem" />}
+        {!!aviso?.centros_sin_jefatura.length && (
+          <section className="aviso aviso--importante aviso-suspension" aria-labelledby="titulo-sin-jefatura">
+            <div>
+              <h3 id="titulo-sin-jefatura" className="finalidad__titulo">Centros que quedarán sin jefatura activa</h3>
+              <ul>{aviso.centros_sin_jefatura.map((c) => <li key={c.codigo_deis}>{c.nombre}</li>)}</ul>
+              <p>El Subdirector seguirá recibiendo sus alertas. Puede asignar estos centros a otra jefatura.</p>
+            </div>
+          </section>
+        )}
+        {aviso?.sin_subdirector && (
+          <section className="aviso aviso--importante aviso-suspension" role="note">
+            <p>
+              Es el único Subdirector activo: mientras esté suspendido, las alertas sin confirmar no se podrán
+              escalar.
+            </p>
+          </section>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <button type="button" className="boton-secundario" onClick={cerrar}>Cancelar</button>
+        <button type="button" className="boton-primario" onClick={confirmar} disabled={!aviso || enviando}>
+          {enviando ? 'Suspendiendo…' : 'Suspender cuenta'}
+        </button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+// Reactivación de una cuenta suspendida (RF-9, pendientes #67 y #68): el mismo tipo de diálogo que la suspensión.
+function DialogoReactivar({ cuenta, cerrar, reactivada }: {
+  cuenta: Cuenta; cerrar: () => void; reactivada: () => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  const confirmar = async () => {
+    setEnviando(true)
+    setError(null)
+    try {
+      await reactivarCuenta(cuenta.id)
+      reactivada()
+    } catch (e) {
+      setError(mensajeDeError(e))
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <Dialog open onClose={cerrar} aria-labelledby="titulo-reactivar" fullWidth maxWidth="sm">
+      <DialogTitle id="titulo-reactivar">Reactivar a {cuenta.nombre}</DialogTitle>
+      <DialogContent>
+        <ErrorFormulario mensaje={error} />
+        <p>
+          Podrá volver a iniciar sesión con su misma clave y recibirá las alertas y boletines de sus centros desde
+          ahora. Las alertas emitidas mientras estuvo suspendida no se le envían, pero puede verlas en el historial.
+        </p>
+      </DialogContent>
+      <DialogActions>
+        <button type="button" className="boton-secundario" onClick={cerrar}>Cancelar</button>
+        <button type="button" className="boton-primario" onClick={confirmar} disabled={enviando}>
+          {enviando ? 'Reactivando…' : 'Reactivar cuenta'}
+        </button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+// Estado de la cuenta siempre con texto (RNF-U-1), con la fecha de la suspensión (RF-9, pendientes #67).
+function EstadoDeCuenta({ cuenta }: { cuenta: Cuenta }) {
+  return (
+    <>
+      <span className={`etiqueta-estado etiqueta-estado--${cuenta.estado}`}>{ETIQUETA_ESTADO[cuenta.estado]}</span>
+      {cuenta.suspendida_en && (
+        <span className="tabla__codigo">desde {FECHA.format(new Date(cuenta.suspendida_en))}</span>
+      )}
+    </>
+  )
+}
+
+// Pestaña «Usuarios» de Administración (RF-9, RF-16): alta, centros, suspensión y reactivación (pendientes #67)
+// y baja, que borra la cuenta (RF-16 E2).
 export function UsuariosAdministracion() {
   const { usuario } = useSesion()
   const [cuentas, setCuentas] = useState<Cuenta[] | null>(null)
   const [centros, setCentros] = useState<Centro[]>([])
   const [error, setError] = useState<string | null>(null)
   const [dialogo, setDialogo] = useState<'crear' | Cuenta | null>(null)
+  const [suspendiendo, setSuspendiendo] = useState<Cuenta | null>(null)
+  const [reactivando, setReactivando] = useState<Cuenta | null>(null)
 
   const cargar = useCallback(() => {
     listarCuentas().then(setCuentas).catch((e) => setError(mensajeDeError(e)))
@@ -187,6 +316,8 @@ export function UsuariosAdministracion() {
 
   const terminar = () => {
     setDialogo(null)
+    setSuspendiendo(null)
+    setReactivando(null)
     cargar()
   }
 
@@ -224,7 +355,7 @@ export function UsuariosAdministracion() {
             <thead><tr>{COLUMNAS.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>
               {cuentas.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} className={c.estado === 'suspendida' ? 'tabla__fila--suspendida' : undefined}>
                   <th scope="row" className="tabla__centro">
                     {c.nombre}<span className="tabla__codigo">{c.correo}</span>
                   </th>
@@ -234,10 +365,19 @@ export function UsuariosAdministracion() {
                       : c.centros.length ? c.centros.map((x) => x.nombre).join(', ')
                         : <span className="tabla__sin-dato">Sin centros asignados</span>}
                   </td>
+                  <td><EstadoDeCuenta cuenta={c} /></td>
                   <td className="acciones">
                     {c.rol === 'jefatura' && (
                       <button type="button" className="boton-enlace" onClick={() => setDialogo(c)}
                         aria-label={`Centros de ${c.nombre}`}>Centros</button>
+                    )}
+                    {c.id !== usuario?.id && c.estado === 'activa' && (
+                      <button type="button" className="boton-enlace" onClick={() => setSuspendiendo(c)}
+                        aria-label={`Suspender a ${c.nombre}`}>Suspender</button>
+                    )}
+                    {c.estado === 'suspendida' && (
+                      <button type="button" className="boton-enlace" onClick={() => setReactivando(c)}
+                        aria-label={`Reactivar a ${c.nombre}`}>Reactivar</button>
                     )}
                     {c.id !== usuario?.id && (
                       <button type="button" className="boton-enlace" onClick={() => bajar(c)}
@@ -252,11 +392,18 @@ export function UsuariosAdministracion() {
       )}
       <p className="nota">
         Jefatura: solo su centro · Subdirector: lectura y seguimiento de la red · Administrador: cuentas, umbrales
-        e historial, con verificación en dos pasos.
+        e historial, con verificación en dos pasos. Una cuenta suspendida conserva sus datos, pero no entra al
+        sistema ni recibe alertas; la baja, en cambio, la borra.
       </p>
       {dialogo === 'crear' && <DialogoCrear centros={centros} cerrar={() => setDialogo(null)} creada={terminar} />}
       {dialogo && dialogo !== 'crear' && (
         <DialogoCentros cuenta={dialogo} centros={centros} cerrar={() => setDialogo(null)} guardada={terminar} />
+      )}
+      {suspendiendo && (
+        <DialogoSuspender cuenta={suspendiendo} cerrar={() => setSuspendiendo(null)} suspendida={terminar} />
+      )}
+      {reactivando && (
+        <DialogoReactivar cuenta={reactivando} cerrar={() => setReactivando(null)} reactivada={terminar} />
       )}
     </section>
   )

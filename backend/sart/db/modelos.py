@@ -16,6 +16,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     Date,
     DateTime,
     Enum,
@@ -31,6 +32,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from sart.dominio.acuse import nuevo_token_acuse
@@ -86,7 +88,11 @@ def _en(valores) -> str:
 # Cuentas (RF-16, RNF-S-1, RNF-S-2)
 # ---------------------------------------------------------------------------
 class Usuario(Base):
-    """Cuenta de una jefatura, un subdirector o un administrador (§5.1). Único dato personal del sistema."""
+    """Cuenta de una jefatura, un subdirector o un administrador (§5.1). Único dato personal del sistema.
+
+    Puede estar activa o suspendida (RF-9, pendientes #18): la suspendida conserva sus datos y su historial,
+    pero no inicia sesión ni recibe alertas. La baja (RF-16 E2), en cambio, borra la cuenta.
+    """
 
     __tablename__ = "usuario"
 
@@ -102,6 +108,9 @@ class Usuario(Base):
     mfa_ultimo_paso: Mapped[int | None] = mapped_column(BigInteger)  # impide reusar un código
     mfa_intentos_fallidos: Mapped[int] = mapped_column(default=0, server_default="0")
     mfa_bloqueado_hasta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # RF-9 (pendientes #18): fecha de la suspensión; nula = cuenta activa. La cuenta suspendida conserva sus
+    # datos, pero no entra al sistema ni recibe alertas. No se guarda el motivo (podría ser un dato de salud).
+    suspendida_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -111,6 +120,16 @@ class Usuario(Base):
         back_populates="usuario", cascade="all, delete-orphan", passive_deletes=True
     )
     centros: Mapped[list[CentroSalud]] = relationship(secondary="usuario_centro", back_populates="usuarios")
+
+    @hybrid_property
+    def activa(self) -> bool:
+        """Cuenta no suspendida (RF-9, #18). Sirve también en consultas: ``where(Usuario.activa)``."""
+        return self.suspendida_en is None
+
+    @activa.inplace.expression
+    @classmethod
+    def _activa_sql(cls) -> ColumnElement[bool]:
+        return cls.suspendida_en.is_(None)
 
 
 class AceptacionFinalidad(Base):

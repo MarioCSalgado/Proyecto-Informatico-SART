@@ -224,10 +224,10 @@ def test_rf4_rf5_contenido_ambiental_controlado_y_con_acuse(escenario, monkeypat
     assert _ejecutar() == 0
     _comprobar_envio(motor, correos, fuente)
     for _, asunto, cuerpo in correos:
-        assert asunto == "SART: 1 alerta(s) requieren atención"
+        assert asunto == "SART: 1 alerta requiere atención"
         assert "Se han generado las siguientes alertas en SART:" in cuerpo
         assert "Tipo: ambiental" in cuerpo
-        assert "Nivel: alerta" in cuerpo
+        assert "Nivel: Alerta" in cuerpo
         assert "Emitida: " in cuerpo
         assert cuerpo.count(
             "Este aviso de SART no constituye una declaración oficial de episodio crítico."
@@ -469,12 +469,12 @@ def test_rf4_rf5_varias_zonas_agrupan_solo_las_alertas_de_cada_destinatario(esce
     }
     for correo in ("afectada@example.test", "subdireccion@example.test"):
         asunto, cuerpo = por_destinatario[correo]
-        assert asunto == "SART: 2 alerta(s) requieren atención"
+        assert asunto == "SART: 2 alertas requieren atención"
         assert cuerpo.count("Zona: Zona afectada") == cuerpo.count("Zona: Zona ajena") == 1
         assert cuerpo.count("Acuse de recibo:") == 2
         assert cuerpo.count("no constituye una declaración oficial de episodio crítico") == 2
     asunto, cuerpo = por_destinatario["ajena@example.test"]
-    assert asunto == "SART: 1 alerta(s) requieren atención"
+    assert asunto == "SART: 1 alerta requiere atención"
     assert "Zona: Zona afectada" not in cuerpo and cuerpo.count("Zona: Zona ajena") == 1
     with Session(motor) as sesion:
         assert len(sesion.scalars(select(Alerta)).all()) == 2
@@ -510,7 +510,7 @@ def test_rf4_rf5_envia_todos_los_niveles_ambientales_no_normales(
         sesion.commit()
     assert _ejecutar() == 0
     assert len(correos) == 2
-    assert all(f"Nivel: {nivel}" in cuerpo for _, _, cuerpo in correos)
+    assert all(f"Nivel: {nivel.replace('_', ' ').capitalize()}" in cuerpo for _, _, cuerpo in correos)
     with Session(motor) as sesion:
         assert sesion.scalars(select(Alerta)).one().nivel == nivel
         filas = sesion.scalars(select(Notificacion)).all()

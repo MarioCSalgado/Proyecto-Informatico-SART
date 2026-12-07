@@ -87,7 +87,8 @@ SART/
 - Antes de un cambio grande, propón un plan corto y espera mi visto bueno.
 - Lógica nueva → primero la prueba (desde el Gherkin de §3.2 o el TC de §11), después el código.
 - Al migrar funciones del notebook, agrega una prueba de regresión que reproduzca sus cifras del backtest
-  2024–2026: WAPE 14,9 %; con k = 0 precisión 0,85 y sensibilidad 0,48; con k = 0,4 precisión 0,73 y sensibilidad 0,66.
+  2024–2026: WAPE 14,9 %; con k = 0 precisión 0,84 y sensibilidad 0,48; con k = 0,4 precisión 0,71 y sensibilidad 0,66
+  (panel con la señal viral corregida, pendientes #58).
 - Cuando un TC quede implementado y pasando, actualiza su estado en `docs/estado_tc.md` (no en la especificación).
 - Commits pequeños, en español, con IDs: `RF-3: regla de alerta con margen k (TC-17)`.
 - No copies secretos de `referencia/` (allí hay un `.env.development` con un JWT_SECRET real).

@@ -52,7 +52,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.75"
+          cpus: "0.6"
           memory: 1g
 
   api:
@@ -69,7 +69,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.5"
+          cpus: "1.0"           # TC-08: con 0,5 la vista de red abría en 1,5 s (p95); con 1,0, en 0,3 s (#66)
           memory: 768m
 
   planificador:
@@ -87,7 +87,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.55"          # la corrida semanal (GLM) es lo más pesado
+          cpus: "0.2"           # la corrida semanal (GLM) tarda 42 s en vez de 16 s; corre de madrugada (#66)
           memory: 2g
 
   web:

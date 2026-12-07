@@ -106,7 +106,13 @@ def comparar(panel: pd.DataFrame, hasta: pd.Timestamp, parametros: dict) -> tupl
     k_spec = parametros["regla_alerta"]["k_margen"]
     for nombre, d, k_cal in (("GLM quasi-Poisson (actual)", p_qp, k_qp), ("GLM Binomial Negativa", p_nb, k_nb)):
         cobertura = float(((d["y"] >= d["pred_inf"]) & (d["y"] <= d["pred_sup"])).mean())
-        for etiqueta, k in ((f"k calibrado = {_c(k_cal)}", k_cal), (f"k del sistema = {_c(k_spec)}", k_spec)):
+        # k = 0: alerta solo con el pronóstico central; muestra qué aporta el margen (RF-3)
+        reglas = (
+            (f"k calibrado = {_c(k_cal)}", k_cal),
+            (f"k del sistema = {_c(k_spec)}", k_spec),
+            ("sin margen, k = 0", 0),
+        )
+        for etiqueta, k in reglas:
             a = evaluar_alertas(d.assign(m=con_margen(d, k, nivel)), "m")
             filas.append({"modelo": nombre, "regla": etiqueta, **_fila(d["y"], d["pred"], a), "cobertura_90": cobertura})
     for nombre, col in (("Línea base: semana anterior", "y_l1"), ("Línea base: misma semana del año anterior", "y_l52")):
