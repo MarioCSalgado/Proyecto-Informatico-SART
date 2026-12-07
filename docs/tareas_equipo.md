@@ -26,7 +26,7 @@ datos (fuentes y modelo), docs.
 | T11 | Planificador de horarios y Docker Compose completo | RNF-P-1, RNF-P-2, TC-13 | T2, T3, T4 | M | back | Daniel Aburto | Hecha (17/11, la hizo Mario) |
 | T12 | Boletín redactado con el LLM | RF-8, TC-18 | T4 | M | back | Juan Carvajal | Hecha (17/11) salvo elegir el proveedor del LLM (#12): mientras, sale la plantilla |
 | T13 | Pruebas de carga y de uso | TC-08, TC-10, RNF-R-1, RNF-R-2 | Cuentas de prueba por CLI | M | docs, front | Benjamín Díaz | En curso: TC-08 medido en `GET /centros/estado`; faltan el boletín, Lighthouse y TC-10 con personas |
-| T14 | Cerrar las decisiones abiertas con el equipo | #18, #22, #24, #34, #38, #40, #42 | — | S | docs | Jocabed López | En curso: propuesta escrita (pendientes, 17/11); falta confirmarla con el equipo |
+| T14 | Cerrar las decisiones abiertas con el equipo | #18, #22, #24, #34, #38, #40, #42 | — | S | docs | Jocabed López | En curso: propuesta escrita (pendientes, 17/11); falta confirmarla con el equipo. #18 y #24 decididas e implementadas (06/12, pendientes #67 a #70) |
 
 ## Detalle
 
@@ -161,7 +161,7 @@ las decisiones al informe.
   4 clics. **Terminado cuando:** TC-08 y TC-10 estén completos y sus resultados documentados.
 
 ### T14 · Decisiones abiertas (docs)
-- **Qué hacer:** cerrar con el equipo y pasar al informe: #34 (acuse con sesión), #18 y #24 (desactivar cuentas),
+- **Qué hacer:** cerrar con el equipo y pasar al informe: #34 (acuse con sesión), #18 y #24 (desactivar cuentas; implementadas el 06/12, falta su texto en el informe),
   #22 (tarjeta de virus del ISP), #38 (copia de los respaldos), #40 (horas de un SUR), #42 (RF-2 E2 para los
   rezagos ambientales). Ver `docs/pendientes_informe.md`.
 - **Terminado cuando:** cada una tiene decisión escrita en `pendientes_informe.md` y su sección del informe.

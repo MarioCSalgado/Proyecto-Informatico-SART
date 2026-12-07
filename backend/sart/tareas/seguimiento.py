@@ -62,7 +62,10 @@ def _lugar(sesion: Session, alerta: Alerta) -> str:
 
 
 def _por_rol(sesion: Session, rol: Rol) -> list[Usuario]:
-    return list(sesion.scalars(select(Usuario).where(Usuario.rol == rol).order_by(Usuario.id)))
+    """Cuentas activas del rol: una suspendida no recibe escalamientos ni avisos (RF-9, pendientes #68)."""
+    return list(
+        sesion.scalars(select(Usuario).where(Usuario.rol == rol, Usuario.activa).order_by(Usuario.id))
+    )
 
 
 def seguir_notificaciones(
@@ -108,7 +111,9 @@ def seguir_notificaciones(
             escalamiento_horas=escalamiento_horas,
         )
         alerta = sesion.get(Alerta, notificacion.alerta_id)
-        if paso == "escalar":
+        # Pendientes #68: a una jefatura suspendida no se le reenvía; su alerta se escala ya, sin esperar
+        # las 48 h, para que el Subdirector sepa que nadie la está atendiendo.
+        if paso == "escalar" or not jefatura.activa:
             por_escalar.append((notificacion, jefatura, alerta))
         elif paso == "reenviar":
             cuerpo = "\n".join(
@@ -151,11 +156,18 @@ def seguir_notificaciones(
                 f"{escalamiento_horas:g} horas de su emisión (RB-2):",
                 "",
             ]
+            if any(not jefatura.activa for _, jefatura, _ in por_escalar):
+                # Pendientes #68: la de una jefatura suspendida se escala antes de ese plazo
+                lineas[0] = (
+                    "Estas alertas no tienen confirmación de lectura de la jefatura, porque pasaron "
+                    f"{escalamiento_horas:g} horas desde su emisión (RB-2) o porque la cuenta de la jefatura "
+                    "está suspendida:"
+                )
             for _, jefatura, alerta in por_escalar:
                 nivel, emision = nivel_y_emision(alerta, parametros)
                 lineas.append(
                     f"- {_lugar(sesion, alerta)}: {alerta.tipo.value}, nivel {nivel}, emitida el {emision}. "
-                    f"Jefatura: {jefatura.nombre}."
+                    f"Jefatura: {jefatura.nombre}{'' if jefatura.activa else ' (cuenta suspendida)'}."
                 )
             lineas += ["", f"Ver el estado de los centros: {base}/red"]
             cuantas = "1 alerta" if len(por_escalar) == 1 else f"{len(por_escalar)} alertas"
