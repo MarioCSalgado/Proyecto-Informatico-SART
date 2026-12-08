@@ -176,7 +176,9 @@ npm run dev -- --port 25173 --strictPort
 
 En ese caso, configura `SART_URL_PUBLICA=http://localhost:25173` en el `.env` de esa instalación y abre esa misma
 dirección para que los enlaces de correo apunten a ella. El proxy de Vite sigue esperando la API en 8000;
-cambiar también ese puerto requiere adaptar `web/vite.config.ts`. `VITE_API_URL` no cambia el destino del proxy.
+cambiar también ese puerto requiere adaptar `web/vite.config.ts`. Esto se aplica tanto a `npm run dev` como
+a `npm run preview`, que utiliza el mismo proxy al servir una compilación existente.
+`VITE_API_URL` no cambia el destino del proxy.
 En Docker, la variable equivalente para los enlaces es `SART_URL_PUBLICA_COMPOSE`, junto con `WEB_PORT`.
 
 Uvicorn no inicia las tareas programadas. Si las necesitas, ejecuta en otra terminal, desde `backend/`,
@@ -292,12 +294,20 @@ modificando umbrales de una base habitual.
 
 El 6–7/12/2026 se comprobaron instalaciones aisladas con Docker y nativo Windows: migraciones, compilación,
 accesos y MFA por HTTP, demo, correo local, acuse por API, puertos alternativos y persistencia.
-Siguen pendientes la revisión visual completa, Linux/macOS nativo y el seguimiento por otro integrante.
+El 7–8/12/2026 se comprobaron los recorridos de los tres roles en Chrome y se aprobaron 17 capturas sobre una
+demostración sintética con esquema `0010`, después de integrar `main` en `d22e1bd`. El
+[registro visual](docs/validacion_usuario.md) distingue las operaciones realizadas, las canceladas y los hallazgos.
+Esto no es una nueva instalación completa. Los ensayos posteriores de
+[supervisión y recuperación Docker](docs/validacion_operacion.md#validación-docker-aislada-54) aprobaron
+los comandos locales y las tres pruebas originales de TC-14 con datos sintéticos.
+Siguen pendientes Linux/macOS nativo, R2 real, validación representativa de producción y el seguimiento por otro integrante.
 Consulta el [alcance y los resultados](docs/validacion_instalacion.md) y los
 [hallazgos de Swagger y dependencias](docs/hallazgos_instalacion.md); no se declara una validación completa.
 
 ## 6. Documentación y contribuciones
 
+- [Manual de usuario](docs/manual_usuario.md): acceso y funciones de jefatura, subdirección y administración, con capturas sintéticas.
+- [Manual de operación](docs/manual_operacion.md): supervisión, corridas, fallos, respaldos y restauración para el responsable técnico.
 - [CONTRIBUTING.md](CONTRIBUTING.md): pruebas, ramas y revisión de cambios; no es necesario ejecutar toda la suite para arrancar SART.
 - [Arquitectura](docs/arquitectura.md) y [especificación](docs/especificacion/).
 - [Avance](docs/avance.md), [tareas y responsables](docs/tareas_equipo.md) y [estado de los TC](docs/estado_tc.md).
@@ -309,7 +319,9 @@ Consulta el [alcance y los resultados](docs/validacion_instalacion.md) y los
 Fuentes de datos: DEIS/MINSAL (CC BY-NC), establecimientos (CC0), SINCA/MMA y Open-Meteo;
 las condiciones y atribuciones se detallan en el documento de licencias.
 
-## Pruebas de carga y Lighthouse (TC-08)
+## 7. Pruebas de carga y Lighthouse (TC-08)
+
+Estos procedimientos son para desarrollo y medición de rendimiento; no son necesarios para instalar SART.
 
 ### Prueba de carga
 
@@ -325,8 +337,8 @@ arriba. Para una preliminar de 30 segundos, agrega `-DuracionSegundos 30`; para 
 agrega `-Escenario api`.
 
 El escenario predeterminado `vista-red` mide la apertura de `/red` y sus consultas API; no envía boletines por
-correo. La carga y Lighthouse son mediciones distintas. TC-08 sigue pendiente hasta que la carga cumpla los
-umbrales y se ejecute la corrida completa.
+correo. La carga y Lighthouse son mediciones distintas. El [estado y alcance de TC-08](docs/estado_tc.md)
+ya registra mediciones completas; repetir los comandos en otra instalación exige comprobar allí los umbrales.
 
 ### Lighthouse móvil
 

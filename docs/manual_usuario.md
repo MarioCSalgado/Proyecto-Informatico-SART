@@ -8,8 +8,13 @@ Es una herramienta de apoyo a la decisión y no reemplaza el criterio clínico n
 Esta versión explica el acceso, las funciones compartidas y los procedimientos de jefatura de urgencia,
 subdirección asistencial y administración.
 
-La redacción está completa. Las capturas y comprobaciones visuales señaladas en cada sección quedan pendientes
-para la fase 5, junto con la revisión de las instrucciones por otro integrante.
+Las figuras corresponden a una **demostración con datos sintéticos**: sus establecimientos, ubicaciones,
+valores y cuentas son ejemplos, no información para tomar decisiones asistenciales. Se muestran distintos
+momentos del recorrido, por lo que los valores pueden variar entre figuras. **Mailpit es una bandeja de
+correo de prueba**, no el correo institucional. No se muestran contraseñas, códigos MFA ni tokens de acuse.
+
+Las comprobaciones visuales y sus límites se registran en [Validación del manual de usuario](validacion_usuario.md).
+La revisión de las instrucciones por otro integrante sigue pendiente.
 
 ### 1. Iniciar sesión
 
@@ -20,11 +25,23 @@ Necesita la dirección de SART y una cuenta creada por el administrador. No hay 
 3. Si necesita revisar lo escrito, pulse el icono **Mostrar contraseña**; vuelva a pulsarlo para **Ocultar contraseña**.
 4. Pulse **Ingresar** y espere el resultado.
 
+<a id="figura-1"></a>
+
+![Pantalla de acceso con los campos de correo y contraseña vacíos.](imagenes/manual_usuario/01_inicio_sesion.png)
+
+**Figura 1.** Pantalla de acceso con los campos de correo y contraseña vacíos.
+
 Si su cuenta es de administrador, deberá completar además la verificación en dos pasos:
 
 1. Abra la aplicación de autenticación que tenga habilitada para su cuenta.
 2. Escriba el código de seis dígitos en **Código de verificación**.
 3. Pulse **Verificar**. **Usar otra cuenta** permite volver al ingreso de correo y contraseña.
+
+<a id="figura-2"></a>
+
+![Segundo paso del acceso de administración; el código no se muestra.](imagenes/manual_usuario/02_verificacion_dos_pasos.png)
+
+**Figura 2.** Segundo paso del acceso de administración; el código no se muestra.
 
 Si todavía no tiene habilitada la aplicación o perdió el acceso a ella, solicite ayuda al responsable del sistema.
 La pantalla de acceso no permite activar ese mecanismo ni recuperar la contraseña por cuenta propia.
@@ -122,8 +139,9 @@ La jefatura ve el estado de **su propia notificación** y la fecha de confirmaci
 administración ven **conteos por estado**: una misma alerta puede tener varios destinatarios en estados distintos.
 Esos conteos no muestran correos ni una fecha individual de confirmación por destinatario.
 
-Si utiliza **Red de centros**, su columna **Confirmación** muestra actualmente un guion; consulte
-**Historial de alertas** para conocer los estados registrados. Ese guion no indica por sí solo falta de acuse.
+**Red de centros** no muestra una columna de confirmación. Consulte **Historial de alertas** para el
+seguimiento: la [figura 8](#figura-8) muestra el estado propio de jefatura y la
+[figura 11](#figura-11), los conteos de la red.
 
 Si aparece **Ninguna alerta coincide con los filtros**, revise el período o pulse **Limpiar filtros**.
 **Todavía no hay alertas emitidas** no significa que el sistema esté fallando. Si aparece un error de carga,
@@ -136,6 +154,24 @@ use **Reintentar**.
 3. Si se solicita acceso, ingrese con la cuenta a la que se envió ese correo. No basta con tener el enlace.
 4. En **Confirmar lectura**, revise la notificación y pulse **Confirmar lectura**.
 5. Compruebe que aparece **Lectura confirmada el**, junto con la fecha y hora.
+
+<a id="figura-3"></a>
+
+![Correo recibido en Mailpit durante la prueba; el token del enlace personal está oculto.](imagenes/manual_usuario/03_correo_notificacion.png)
+
+**Figura 3.** Correo recibido en Mailpit durante la prueba; el token del enlace personal está oculto.
+
+<a id="figura-4"></a>
+
+![Notificación abierta antes de pulsar Confirmar lectura; todavía no hay acuse.](imagenes/manual_usuario/15_acuse_antes_confirmar.png)
+
+**Figura 4.** Notificación abierta antes de pulsar Confirmar lectura; todavía no hay acuse.
+
+<a id="figura-5"></a>
+
+![Resultado de la confirmación, con su fecha y hora.](imagenes/manual_usuario/04_acuse_confirmado.png)
+
+**Figura 5.** Resultado de la confirmación, con su fecha y hora.
 
 Abrir el correo o el enlace **no confirma** la recepción. Repetir la confirmación no crea otro acuse.
 El botón confirma su notificación, no las de otros destinatarios. Tampoco registra una decisión clínica
@@ -174,19 +210,6 @@ En Red de centros, los filtros limitan el mapa y la tabla; las tarjetas resumen 
 Al solicitar ayuda, indique la pantalla, el mensaje y el centro o semana consultados, sin enviar contraseñas,
 códigos de verificación ni enlaces personales de acuse.
 
-### Capturas por incorporar
-
-Las siguientes capturas están pendientes; se prepararán con cuentas y datos de demostración:
-
-| Captura | Qué debe permitir reconocer |
-|---|---|
-| Acceso y verificación en dos pasos | Correo institucional, Contraseña, Ingresar, Código de verificación y Verificar, sin credenciales visibles. |
-| Navegación | Nombre del rol, secciones y botón Cerrar sesión, sin datos personales reales. |
-| Historial de alertas | Filtros, cero frente a observación faltante y diferencia entre estado propio y resumen por destinatarios. |
-| Correo y acuse | Enlace oculto y Confirmar lectura antes y después de confirmar, con datos de prueba. |
-
-No se han generado capturas ni validado visualmente estos recorridos en esta subtarea.
-
 ## Funciones de jefatura de urgencia
 
 La cuenta con rol **Jefatura** permite consultar únicamente los establecimientos que tiene asignados.
@@ -222,6 +245,13 @@ Antes de utilizar la información, revise si se muestran **Pronóstico desactual
 Para interpretar el rango, los niveles y esos avisos, consulte
 [Interpretar la información](#3-interpretar-la-información). **Sin pronóstico todavía** o
 **Sin nivel: el centro no tenía umbral** no deben interpretarse como un nivel Normal.
+
+
+<a id="figura-6"></a>
+
+![Mi centro: selección de establecimiento, pronóstico, nivel, intervalo y gráfico.](imagenes/manual_usuario/05_mi_centro_pronostico.png)
+
+**Figura 6.** Mi centro: selección de establecimiento, pronóstico, nivel, intervalo y gráfico.
 
 ### 3. Leer el gráfico y la tabla
 
@@ -265,6 +295,13 @@ una **Última medición válida**, no la interprete como una medición actual.
 La diferencia entre calidad del aire y alerta de demanda se explica en
 [Calidad del aire](#calidad-del-aire), dentro de las funciones comunes.
 
+
+<a id="figura-7"></a>
+
+![Dotación orientativa y calidad del aire, con fecha, estación y supuestos por validar.](imagenes/manual_usuario/06_dotacion_calidad_aire.png)
+
+**Figura 7.** Dotación orientativa y calidad del aire, con fecha, estación y supuestos por validar.
+
 ### 6. Revisar sus alertas y notificaciones
 
 1. Abra **Historial de alertas** desde la barra superior.
@@ -277,6 +314,12 @@ su lectura, abra el enlace de su propio correo y siga
 [Leer un correo y confirmar su recepción](#5-leer-un-correo-y-confirmar-su-recepción).
 El historial no incluye un botón para confirmar directamente desde la tabla.
 
+<a id="figura-8"></a>
+
+![Historial de jefatura filtrado a la semana actual, con su propia confirmación y fecha.](imagenes/manual_usuario/07_historial_jefatura.png)
+
+**Figura 8.** Historial de jefatura filtrado a la semana actual, con su propia confirmación y fecha.
+
 ### 7. Exportar información del establecimiento
 
 1. Vuelva a **Mi centro** y compruebe el establecimiento seleccionado.
@@ -286,18 +329,6 @@ El historial no incluye un botón para confirmar directamente desde la tabla.
 
 El archivo corresponde al estado del establecimiento seleccionado; no exporta todas las semanas del gráfico
 o de la tabla. El botón puede estar deshabilitado si no se ha cargado un establecimiento.
-
-### Capturas de jefatura por incorporar
-
-| Captura pendiente | Contenido útil |
-|---|---|
-| Mi centro con varios establecimientos | Selector Centro, nombre y comuna, pronóstico y ubicación de Descargar CSV. |
-| Gráfico y vista de tabla | Leyenda, botón Ver como tabla y fila (pronóstico); segunda vista con Ver como gráfico. |
-| Dotación y calidad del aire | Supuestos por validar, fecha de la medición y estación de respaldo, cuando estén disponibles. |
-| Historial de la jefatura | Reutilizar la captura común del estado propio y la fecha de confirmación, con un centro seleccionado. |
-
-Se utilizarán datos de demostración. No se han generado estas capturas ni se ha realizado una comprobación
-visual de los pasos de jefatura en esta subtarea.
 
 ## Funciones de subdirección asistencial
 
@@ -353,6 +384,13 @@ El detalle comparte la información descrita en las secciones de jefatura:
 [dotación estimada](#4-consultar-la-dotación-estimada) y [calidad del aire](#5-consultar-la-calidad-del-aire).
 Esas explicaciones se aplican también aquí, sin necesidad de acceder a **Mi centro**.
 
+
+<a id="figura-9"></a>
+
+![Red filtrada por DEMO: las tarjetas mantienen los totales y el mapa muestra las coincidencias con su ficha.](imagenes/manual_usuario/08_red_mapa_filtros.png)
+
+**Figura 9.** Red filtrada por DEMO: las tarjetas mantienen los totales y el mapa muestra las coincidencias con su ficha.
+
 ### 4. Revisar las semanas observadas
 
 1. Localice la columna **Últimas 12 semanas** en **Seguimiento de centros**.
@@ -377,8 +415,14 @@ El orden prioriza el nivel antes que la cifra de consultas: no es una clasificac
 Cada establecimiento tiene sus propios umbrales, por lo que un centro con más consultas puede tener un nivel
 menor que otro. Consulte [Interpretar la información](#3-interpretar-la-información) antes de comparar centros.
 
-La columna **Confirmación** muestra actualmente un guion. Para conocer acuses y envíos, use el historial;
-no interprete ese guion como falta de confirmación.
+Los acuses y envíos se consultan en **Historial de alertas**, según la sección siguiente.
+
+<a id="figura-10"></a>
+
+![Tabla de establecimientos ordenada por nivel, con pronósticos y semanas observadas; el centro sin pronóstico sigue visible.](imagenes/manual_usuario/16_tabla_red_centros.png)
+
+**Figura 10.** Tabla de establecimientos ordenada por nivel, con pronósticos y semanas observadas; el centro sin pronóstico sigue visible.
+
 
 ### 6. Consultar las alertas y el seguimiento de la red
 
@@ -403,6 +447,12 @@ notificación dirigida a su propia cuenta, utilice el enlace de su correo de ale
 [Leer un correo y confirmar su recepción](#5-leer-un-correo-y-confirmar-su-recepción).
 Su acuse no confirma la notificación de la jefatura ni sustituye su lectura.
 
+<a id="figura-11"></a>
+
+![Historial de subdirección con conteos por estado para varios destinatarios de cada alerta.](imagenes/manual_usuario/09_historial_red.png)
+
+**Figura 11.** Historial de subdirección con conteos por estado para varios destinatarios de cada alerta.
+
 ### 7. Exportar la red o un establecimiento
 
 **Para toda la red:**
@@ -418,18 +468,6 @@ Su acuse no confirma la notificación de la jefatura ni sustituye su lectura.
 
 El CSV contiene el estado de los centros, no todas las semanas del calendario ni la tabla del historial.
 Para abrirlo y conocer las limitaciones comunes, consulte [Descargar información](#6-descargar-información).
-
-### Capturas de subdirección por incorporar
-
-| Captura pendiente | Contenido útil |
-|---|---|
-| Red con filtros aplicados | Tarjetas globales y coincidencias de mapa y tabla, mostrando que los conteos no cambian. |
-| Ficha del mapa y detalle | Información breve del punto y apertura del detalle desde el nombre del centro; Volver a la red de centros. |
-| Seguimiento de centros | Orden por nivel, cifras previstas y casilla de semana observada con su información visible. |
-| Historial de la red | Reutilizar la captura común de conteos con varios estados y destinatarios, sin correos ni enlaces personales visibles. |
-
-Las capturas se prepararán con datos de demostración. En esta subtarea no se han generado imágenes ni se ha
-realizado una comprobación visual del recorrido de subdirección.
 
 ## Funciones de administración
 
@@ -452,6 +490,13 @@ Las otras cuentas no pueden utilizar estas funciones.
 Para consultar la red como administrador, utilice los procedimientos de
 [Funciones de subdirección asistencial](#funciones-de-subdirección-asistencial).
 
+
+<a id="figura-12"></a>
+
+![Usuarios y permisos: rol, alcance, estados Activa y Suspendida, y acciones disponibles.](imagenes/manual_usuario/10_usuarios_estados.png)
+
+**Figura 12.** Usuarios y permisos: rol, alcance, estados Activa y Suspendida, y acciones disponibles.
+
 ### 2. Crear cuentas y asignar establecimientos
 
 1. En **Usuarios**, pulse **Crear usuario**.
@@ -460,6 +505,12 @@ Para consultar la red como administrador, utilice los procedimientos de
 4. Presente al funcionario el texto **Finalidad del tratamiento de datos** de la versión mostrada. Marque **El funcionario leyó y aceptó este texto** únicamente cuando haya ocurrido esa aceptación.
 5. Pulse **Crear cuenta**. **Cancelar** cierra el formulario sin crear la cuenta.
 6. Compruebe que aparece en **Usuarios y permisos**, con el rol, alcance y estado **Activa** correctos.
+
+<a id="figura-13"></a>
+
+![Formulario con rol Subdirector, campos vacíos y aceptación sin marcar; no se creó una cuenta para esta figura.](imagenes/manual_usuario/17_formulario_crear_usuario.png)
+
+**Figura 13.** Formulario con rol Subdirector, campos vacíos y aceptación sin marcar; no se creó una cuenta para esta figura.
 
 Con la configuración actual, la contraseña inicial debe tener al menos 12 caracteres. El nombre es obligatorio,
 el correo debe tener un formato válido y no puede estar registrado en otra cuenta. Sin la aceptación del texto
@@ -478,6 +529,10 @@ Para modificar la asignación de una jefatura ya creada:
 La selección reemplaza la asignación anterior. Si no marca ninguno, la jefatura queda sin centros.
 Los nuevos permisos se comprueban al consultar información; no modifican los acuses ya registrados ni
 transfieren notificaciones anteriores a otra persona.
+
+El texto de finalidad del formulario aún no distingue expresamente las cuentas suspendidas. La suspensión
+conserva la cuenta y su historial, como se explica en la sección siguiente; no equivale a una baja. La
+[discrepancia de redacción está registrada](validacion_usuario.md#texto-de-conservación-y-cuentas-suspendidas).
 
 Esta pantalla no permite cambiar el nombre, correo, rol o contraseña de una cuenta existente ni activar su MFA.
 Para esas gestiones, solicite apoyo al responsable técnico; no dé de baja una cuenta como sustituto de una
@@ -500,6 +555,12 @@ de baja la cuenta con la que está realizando la operación.
 2. En **Suspender a**, revise los avisos antes de continuar. **Centros que quedarán sin jefatura activa** identifica establecimientos sin otra jefatura activa; también se avisa si se suspende al único subdirector activo.
 3. Si corresponde continuar, pulse **Suspender cuenta**; de lo contrario, pulse **Cancelar**.
 4. Compruebe que el estado cambia a **Suspendida** y aparece la fecha de suspensión.
+
+<a id="figura-14"></a>
+
+![Advertencia de continuidad antes de suspender una jefatura; la captura muestra el paso previo, que se canceló.](imagenes/manual_usuario/11_suspension_advertencias.png)
+
+**Figura 14.** Advertencia de continuidad antes de suspender una jefatura; la captura muestra el paso previo, que se canceló.
 
 Estos avisos informan, pero no impiden suspender la cuenta ni asignan un reemplazo. Coordine la continuidad
 de la gestión y, cuando corresponda, asigne los centros a otra jefatura mediante **Centros**. Si no queda un
@@ -550,6 +611,12 @@ alertas de demanda; no permite revisar del mismo modo los avisos ambientales pen
 6. Compruebe los valores devueltos y el origen **manual**. Revise también el registro en
    [Consultar el historial de configuración](#9-consultar-el-historial-de-configuración).
 
+<a id="figura-15"></a>
+
+![Formularios independientes de umbrales y parámetros con motivos de ejemplo; esos textos no se guardaron.](imagenes/manual_usuario/12_umbrales_parametros.png)
+
+**Figura 15.** Formularios independientes de umbrales y parámetros con motivos de ejemplo; esos textos no se guardaron.
+
 Ambos valores deben ser números no negativos y **Atención desde** debe ser menor o igual que **Alerta desde**.
 El motivo es obligatorio: los espacios solos no bastan. Si la validación falla, el cambio no se guarda.
 **Este centro aún no tiene umbrales vigentes.** indica ausencia de configuración, no umbrales iguales a cero.
@@ -570,6 +637,12 @@ antigüedad, hasta que se restablezca explícitamente el cálculo automático.
 3. Pulse **Restablecer cálculo automático**, disponible solo para umbrales manuales.
 4. Espere **Cálculo automático restablecido.** y compruebe los valores devueltos y el origen **calculado**.
 5. Revise en **Historial** el **Restablecimiento automático**, con sus valores anterior y nuevo y el motivo indicado.
+
+<a id="figura-16"></a>
+
+![Restablecimiento realizado en la prueba: valores 440 y 470, de origen calculado.](imagenes/manual_usuario/13_calculo_automatico_restablecido.png)
+
+**Figura 16.** Restablecimiento realizado en la prueba: valores 440 y 470, de origen calculado.
 
 Esta acción calcula un reemplazo con los datos y parámetros vigentes; no utiliza los números que haya escrito
 en **Atención desde** o **Alerta desde** sin guardar. Necesita historia válida suficiente: con la configuración
@@ -599,6 +672,9 @@ panel para comprobar su finalización global. Si necesita revisar omisiones o fa
 técnico. Un recálculo o restablecimiento individual no acredita que el ciclo anual completo haya terminado.
 
 ### 8. Configurar parámetros y supuestos de dotación
+
+El formulario **Parámetros editables** se muestra en la [figura 15](#figura-15). Cada formulario guarda
+su ajuste por separado.
 
 1. En la pestaña **Umbrales**, baje hasta **Parámetros editables**.
 2. En **Parámetro a configurar**, elija el que necesita consultar o modificar.
@@ -657,16 +733,15 @@ no aparecen en esta pestaña. Su resultado visible se comprueba en **Usuarios y 
 auditoría requiere apoyo técnico. Para estados de notificación, utilice
 [Consultar el Historial de alertas](#4-consultar-el-historial-de-alertas).
 
-### Capturas de administración por incorporar
 
-| Captura pendiente | Contenido útil |
-|---|---|
-| Administración y Usuarios | Las tres pestañas, roles, alcance, estados Activa y Suspendida y acciones disponibles, con cuentas ficticias. |
-| Crear usuario y asignar centros | Campos de alta, aceptación del texto y selección de establecimientos, sin contraseña visible. |
-| Suspensión y reactivación | Avisos de continuidad y confirmaciones; mostrar la diferencia con Dar de baja sin eliminar una cuenta real. |
-| Umbrales por centro | Valores vigentes, origen manual, motivo, Restablecer cálculo automático y resultado calculado; segunda vista del rechazo por historia insuficiente. |
-| Parámetros editables | Selección, valor vigente, motivo y confirmación del guardado de un parámetro de prueba. |
-| Historial de cambios | Valores anterior y nuevo, autor y motivo de una edición manual y un restablecimiento. |
+<a id="figura-17"></a>
 
-Las capturas se prepararán con datos de demostración. En esta subtarea no se han generado imágenes ni se ha
-realizado una comprobación visual del recorrido de administración.
+![Historial de operaciones reales de la prueba: autores, valores anteriores y nuevos, y motivos.](imagenes/manual_usuario/14_historial_configuracion.png)
+
+**Figura 17.** Historial de operaciones reales de la prueba: autores, valores anteriores y nuevos, y motivos.
+
+## Alcance de las comprobaciones
+
+Las capturas y los recorridos se comprobaron en Chrome con datos sintéticos; no validan la precisión de
+los pronósticos con datos reales. El [registro de validación](validacion_usuario.md)
+distingue las operaciones completadas, las canceladas y los pendientes, incluida la revisión por otro integrante.

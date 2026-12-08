@@ -73,3 +73,20 @@ npm explain cross-spawn ws
 El catálogo de avisos puede cambiar aunque el archivo de bloqueo sea el mismo. La instalación y
 `npm run build` pasaron; no se ejecutó `npm audit fix`. El equipo debe revisar las cadenas de dependencias,
 la aplicabilidad de los avisos y una actualización compatible en una tarea separada, con sus pruebas.
+
+## Seguimiento tras integrar main en fase 5
+
+Revisión documental del **08/12/2026**, sobre el código integrado de `main` en `d22e1bd`:
+
+- **Swagger:** se reprodujo por HTTP el mismo problema en la demo: `/api/docs` solicita `/openapi.json`,
+  que devuelve HTML, mientras `/api/openapi.json` devuelve el esquema correcto. No se corrigió el prefijo.
+  El bloqueo de recursos externos de Swagger en la demo restringida es una limitación adicional y distinta.
+- **Dependencias:** el bloqueo incorporado contiene `ws` **8.23.1**, fuera del rango afectado por
+  [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), que termina antes de 8.23.0.
+  `cross-spawn` sigue en **7.0.6**, dentro del rango de
+  [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), corregido en 7.1.0.
+  Se contrastaron versiones y avisos públicos; **no se ejecutó un nuevo `npm audit`**. Las 11 entradas
+  anteriores siguen siendo evidencia histórica, no un total vigente. No se demostró explotación en SART.
+
+Las 17 capturas y los recorridos posteriores constan en la [validación visual](validacion_usuario.md).
+No completan la revisión visual de Swagger, una nueva instalación ni el análisis integral de dependencias.

@@ -9,12 +9,20 @@ equipo, los contenedores ni la base de datos.
 
 Esta versión cubre la **operación habitual (3.1)**, la **revisión de registros (3.2)**, la **gestión de fallos (3.3)**
 y los **respaldos (4.1)** y su **restauración, recuperación de fuentes y diferencias con rollback (4.2)**.
-La [validación práctica](validacion_operacion.md#validación-de-respaldos-y-restauración-43) cubre la vía nativa
-Windows y servicios simulados. Siguen pendientes Docker, Linux/macOS, R2 real y RPO/RTO representativos de producción.
+La [validación práctica nativa](validacion_operacion.md#validación-de-respaldos-y-restauración-43) cubre Windows
+y servicios simulados. La [validación Docker](validacion_operacion.md#validación-docker-aislada-54) comprueba
+supervisión, SQL y respaldo/restauración local. Siguen pendientes Linux/macOS nativo, R2 real y RPO/RTO
+representativos de producción.
 Corresponde a RF-1 a RF-6, RF-8, RF-9, RF-15, RB-2, RB-3, RNF-M-3/M-4 y RNF-D-2/TC-14.
 
 La instalación, los puertos y la preparación inicial se explican en el [README](../README.md).
 Para las acciones desde la web, consulte el [manual de usuario](manual_usuario.md).
+
+Revisión documental de fase 5: código de `main` en `d22e1bd`, integrado en `docs/manuales-sart` mediante
+`5a26719`. Los cambios de rendimiento y de Red de centros no modificaron los horarios ni los comandos
+operativos siguientes. La demo visual utiliza contenedores y una base aislada; su
+[validación de interfaz](validacion_usuario.md) no sustituye los
+[ensayos Docker posteriores](validacion_operacion.md#validación-docker-aislada-54) de este manual.
 
 ## 1. Identificar la instalación y su modalidad
 
@@ -982,10 +990,11 @@ accesos o claves; conserve evidencia sin divulgar secretos.
 
 La [subtarea 4.3](validacion_operacion.md#validación-de-respaldos-y-restauración-43) comprobó creación,
 listado, restauración nativa y cifrado con PostgreSQL 16 aislado, además de R2 y correo simulados.
-Las tres pruebas originales de TC-14 que exigen Docker quedaron omitidas; sus equivalentes nativos
-aprobaron por separado. El error del archivo parcial sigue abierto. No se probó concurrencia de respaldos:
+Las tres pruebas originales de TC-14 que exigen Docker quedaron omitidas en 4.3 y aprobaron después en
+[5.4](validacion_operacion.md#validación-docker-aislada-54); sus equivalentes nativos se conservan como
+evidencia separada. El error del archivo parcial sigue abierto. No se probó concurrencia de respaldos:
 mantenga la precaución de una sola ejecución. El calendario ya tiene evidencia en la validación de fase 3.
-Docker, Linux/macOS y proveedor R2 real permanecen pendientes; no se acredita RPO/RTO de producción.
+Linux/macOS nativo y proveedor R2 real permanecen pendientes; no se acredita RPO/RTO de producción.
 
 ## 23. Preparar una restauración segura
 
@@ -1015,6 +1024,12 @@ No aplique `alembic upgrade head` antes de restaurar una base vacía: el archivo
 Use inicialmente código compatible con el respaldo. Un cliente incompatible puede rechazar su formato; una
 aplicación que no conozca su revisión puede no iniciar. No resuelva estos errores con `alembic stamp`, borrando
 versiones o ignorando fallos. Una actualización posterior requiere revisar y ensayar sus migraciones.
+
+El código documentado incluye la migración `0010`, que añade `usuario.suspendida_en`. Las cuentas existentes
+quedan activas si ese campo es nulo; una copia anterior no contiene las suspensiones posteriores. Antes de
+ponerla en servicio, revise esos estados con la administración. Revertir `0010` elimina la columna y su
+información: no lo utilice como un rollback automático de la aplicación. La comprobación de la demo en
+`0010` no valida por sí sola una restauración y actualización desde cualquier copia anterior.
 
 ### Crear e identificar una base nueva
 
@@ -1095,7 +1110,8 @@ Compruebe además la URL efectiva de SART sin mostrar su contraseña, desde `bac
 **Esto no basta para acreditar el destino real.** El comando SART ejecutado desde el equipo detecta el
 servicio Compose `db` desde la raíz del repositorio y, si está activo, elige ese contenedor, ignorando host y
 puerto de la URL. Revise la sección 20. Para la vía nativa, no continúe si puede seleccionar un Compose ajeno;
-durante los ensayos previstos Docker permanecerá apagado. La imagen actual de backend usa sus clientes
+los ensayos nativos documentados se hicieron con Docker apagado y no acreditan esa vía con el motor activo.
+La imagen actual de backend usa sus clientes
 nativos dentro del contenedor temporal y conecta al `db` de su red. Una imagen o montaje personalizado puede
 cambiar ese comportamiento y requiere comprobarlo de nuevo. Cambiar únicamente `DATABASE_URL` no garantiza aislamiento.
 
@@ -1287,8 +1303,9 @@ operaciones perdidas y la asignación de responsables siguen pendientes de acuer
    |---|---|
    | `.venv/Scripts/python.exe -m uvicorn sart.api.app:app --host 127.0.0.1 --port 8000` | `.venv/bin/python -m uvicorn sart.api.app:app --host 127.0.0.1 --port 8000` |
 
-   Use 8000 solo si está libre y corresponde al destino. Vite apunta actualmente a ese puerto: cambiar
-   solo el puerto de Uvicorn no redirige el frontend. No abra la web habitual para comprobar otra API;
+   Use 8000 solo si está libre y corresponde al destino. Los servidores de desarrollo y de previsualización
+   de Vite apuntan a ese puerto: cambiar solo el puerto de Uvicorn no redirige el frontend.
+   No abra la web habitual para comprobar otra API;
    cualquier puerto alternativo exige un proxy coherente en el entorno independiente.
 3. Compruebe `/salud` y acceso desde la web con las direcciones de la sección 2, adaptadas a los puertos
    del destino. Espere JSON `estado: "ok"`, no solo HTTP 200. Verifique acceso por roles, MFA, asignaciones,
@@ -1344,9 +1361,12 @@ tardó **66,30 s** desde la creación del destino hasta las comprobaciones de co
 ya disponibles. Las consultas `psql` documentadas se comprobaron aparte; su ejecución no está incluida en ese
 tiempo. No se midió una recuperación integral de infraestructura ni con datos representativos de producción.
 
-Quedan pendientes Docker, Linux/macOS, proveedor R2 real, concurrencia de respaldos y cumplimiento continuo
+Quedan pendientes Linux/macOS nativo, proveedor R2 real, concurrencia de respaldos y cumplimiento continuo
 del RPO y representativo del RTO. La puesta en servicio completa, la compatibilidad de otras versiones,
 custodia y autorización del cambio requieren ensayos o acuerdos específicos. La comprobación por otro
 integrante también sigue pendiente. El [archivo parcial por timeout](hallazgos_operacion.md) está registrado
-sin corregir producción. En el cierre documental no se repitieron pruebas, no se iniciaron servicios y Docker
-permaneció apagado.
+sin corregir producción. En el cierre de 4.4 no se repitieron pruebas, no se iniciaron servicios y Docker
+permaneció apagado. Después se inició la demo aislada de fase 5, con los planificadores detenidos; eso no
+completa las comprobaciones de supervisión, respaldo o restauración Docker. En esta actualización documental
+no se ejecutaron esos ensayos. Se completaron después los comandos Docker locales y las tres TC-14 originales
+en [la validación aislada de 5.4](validacion_operacion.md#validación-docker-aislada-54), con sus límites específicos.

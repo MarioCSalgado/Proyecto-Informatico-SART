@@ -6,6 +6,10 @@ Registro del 07/12/2026, zona America/Santiago. Subtarea 3.4, rama `docs/manuale
 corresponden a fase 3; la [validación de respaldos y restauración de fase 4](#validación-de-respaldos-y-restauración-43)
 se registra por separado al final.
 
+**Actualización del 08/12/2026:** las comprobaciones Docker que quedaron pendientes en las fases 3 y 4
+se ejecutaron en [Docker aislado, subtarea 5.4](#validación-docker-aislada-54). Los resultados y omisiones
+descritos a continuación conservan su alcance histórico; no se sustituyeron por resultados nativos.
+
 **Fase 3: validación nativa y automatizada completada; supervisión Docker pendiente.** El equipo se había
 reiniciado antes de la fase 3. Docker Desktop quedó sin motor disponible; su configuración tiene
 `AutoStart: false`. Esto es compatible con lo observado, pero no prueba que sea la única causa.
@@ -104,17 +108,22 @@ No se observó eliminación de esos archivos, pero **presencia física no equiva
 La evidencia anterior de persistencia del README sigue documentada en
 [validacion_instalacion.md](validacion_instalacion.md); no sustituye esta comprobación posterior al reinicio.
 
-## Pendiente: inicio y supervisión Docker sin interferencias
+## Pendiente: supervisión Docker sin interferencias
+
+**Actualización de 5.4 (08/12/2026):** el motor ya se inició con autorización y se preparó la demo aislada.
+Los párrafos siguientes conservan el antecedente de fase 3, cuando se decidió mantenerlo apagado; no son
+una solicitud actual de abrirlo. Las comprobaciones específicas de supervisión y recuperación Docker
+siguen pendientes y no se ejecutaron en esta actualización documental.
 
 `docker desktop start --help` no ofrece una opción para impedir que el motor reactive contenedores
 existentes. Las instalaciones SART utilizan `restart: unless-stopped`; iniciar Docker Desktop podría
 reactivar las que no se detuvieron expresamente, incluido su planificador. Por eso **no se inició Docker**:
 podría ejecutar tareas sobre bases habituales, en contra del aislamiento solicitado.
 
-La usuaria indicó **mantener Docker apagado por ahora**. Las comprobaciones del motor, inventario de
-volúmenes y supervisión Docker quedan pendientes por esa decisión. No hace falta abrirlo manualmente por
-una limitación del comando; para retomarlas habrá que acordar antes el arranque del motor compartido y
-sus posibles efectos. No se cambiarán las políticas de reinicio ni las instalaciones habituales por cuenta propia.
+En esa etapa, la usuaria indicó **mantener Docker apagado por ahora**. Las comprobaciones del motor, inventario de
+volúmenes y supervisión Docker quedaron pendientes por esa decisión. No era una limitación del comando;
+ese impedimento se resolvió al autorizar el arranque vigilado para la demo.
+Su resolución no sustituye los ensayos pendientes ni autoriza cambiar instalaciones habituales por cuenta propia.
 
 Una vez resuelto, la comprobación pendiente usará un proyecto Compose nuevo con imágenes, volumen, red
 interna, puertos y directorios propios, datos sintéticos y bloqueos externos. Primero se consultarán los
@@ -244,3 +253,121 @@ Quedan pendientes:
 
 Este cierre es documental y mantiene esos límites abiertos. No modifica el estado de los TC ni acredita
 validaciones históricas con datos reales.
+
+## Actualización documental de fase 5
+
+El código de `main` en `d22e1bd` quedó integrado mediante `5a26719`. Se revisaron las instrucciones frente a
+esa versión, incluida la migración `0010` y su efecto sobre los estados de cuenta al recuperar una copia antigua.
+Se aclaró que el proxy de desarrollo y `preview` apunta a la misma API y se conservaron horarios y comandos.
+
+La demo posterior permitió revisar la [interfaz de los tres roles](validacion_usuario.md), su salud por HTTP,
+el esquema `0010` y la conservación de los inventarios anteriores. Esto no acredita `compose ps`, seguimiento
+de logs, consultas SQL desde un proyecto nuevo ni respaldos/restauraciones mediante Docker como ensayos del manual.
+
+Se mantienen **208 casos nativos/automatizados aprobados**, **22 de respaldos aprobados** y **tres originales
+omitidos por Docker**, cada grupo con el alcance descrito arriba. No se repitieron en 5.4. Los **66,30 s**
+siguen correspondiendo al escenario sintético, no a una garantía de RPO/RTO. Linux/macOS, R2 real, concurrencia
+y revisión por otro integrante continúan pendientes. No se ejecutaron las validaciones Docker pendientes
+en esta parte documental de la subtarea.
+
+## Validación Docker aislada (5.4)
+
+Ensayo del **08/12/2026**, Windows con Docker Desktop y motor Docker **29.9.3**, rama `docs/manuales-sart`, código
+`5a26719` (incluye `main` en `d22e1bd`). Se ejecutaron únicamente las comprobaciones Docker pendientes;
+no se repitieron las 208 pruebas de fase 3 ni las 22 aprobadas en fase 4.
+
+### Entorno y protección de las instalaciones anteriores
+
+- Proyecto Compose exclusivo `sart-docker54-a6cce987`, PostgreSQL **16.16**, volumen
+  `sart-docker54-a6cce987_postgres54` y carpetas fuera del repositorio. Sin descargas ni reconstrucción de imágenes:
+  se reutilizaron imágenes locales, con una copia del código vigente y configuración exclusiva de prueba.
+- Bases `sart54_origen`, `sart54_destino`, `sart54_control` y las `sart_prueba_*` de los fixtures originales.
+  Puertos locales 28544 (PostgreSQL), 28881 (web) y 28256 (Mailpit), distintos de los anteriores.
+- API y servicio de supervisión conectados únicamente a una red interna. PostgreSQL, web y Mailpit tuvieron
+  una segunda red del proyecto para publicar puertos en `127.0.0.1`; sin conexión a redes de otras instalaciones.
+  Guardas del ensayo bloquearon SMTP, S3/R2 y conexiones Python externas. LLM y R2 no tuvieron credenciales.
+- El servicio denominado `planificador` ejecutó el calendario real con `--mostrar` y después emitió marcas
+  de supervisión controladas. **No ejecutó el calendario**, ingestas, respaldos automáticos ni seguimiento real.
+  Los horarios y dependencias ya estaban cubiertos por la evidencia anterior.
+- Datos sintéticos de `datos/prueba` y del fixture T4 → T5 → T8: dos cuentas, configuración T7, versiones de
+  umbrales, alerta, pronóstico, dotación, notificación confirmada y auditoría. Envío simulado, sin correos SMTP;
+  Mailpit de prueba quedó con cero mensajes. No se utilizaron las bases de la demo de capturas.
+
+El primer intento conectó todos los servicios solo a la red interna: Docker no publicó sus puertos y las tres
+TC-14 se omitieron por falta de conexión. Se conservó ese resultado y se corrigió exclusivamente el montaje
+temporal. La ejecución final, con los puertos de prueba accesibles, aprobó las tres originales sin omisiones.
+También se ajustó el preparador sintético para no reutilizar una entidad ORM fuera de su sesión; no fue un
+defecto del código de SART ni requirió modificarlo.
+
+### Resultados nuevos
+
+| Comprobación | Resultado y evidencia | Alcance |
+|---|---|---|
+| `docker compose ps` | Aprobada: cinco servicios del proyecto; API y PostgreSQL saludables. | No se iniciaron planificadores anteriores ni tareas automáticas. |
+| Salud e interfaz | Aprobada: `/api/salud` devolvió `estado: ok`; web y Mailpit respondieron HTTP 200. | Es supervisión del proyecto de prueba, no otra validación visual ni de instalación completa. |
+| Consulta de logs | Aprobada: `logs --since 24h --tail 100 --timestamps planificador api correo-prueba`. | Se identificaron las salidas separadas; las marcas del planificador eran de prueba. |
+| Seguimiento de logs | Aprobada: `logs --follow --tail 0 --timestamps planificador` recibió una línea nueva; terminar el cliente dejó el servicio activo. | `--tail 0` evitó confundir líneas anteriores con seguimiento nuevo; el manual usa 50 como contexto inicial. |
+| `psql` interactivo | Aprobada con el comando `exec db sh -c` documentado: cliente 16.16, base `sart54_origen`, usuario `sart54`, `solo_lectura = on`, paginador desactivado y salida con `\q`. | Servidor y puerto SQL nulos por conexión interna mediante socket, comportamiento previsto. |
+| Once consultas SQL | Aprobadas las once sentencias exactas de las secciones 11–14, mediante `exec -T` para el lote. | Filas: **1, 2, 2, 1, 8, 9, 1, 1, 0, 1 y 1**. La consulta de boletines/seguimiento quedó vacía porque no se prepararon esos eventos recientes; no acredita un fallo. |
+| Protección de lectura | Aprobada: una escritura de control fue rechazada, código 3, sin crear la tabla. | No se levantó el modo de lectura dentro de la sesión. |
+| Tres originales TC-14 | **3 aprobadas, 0 omitidas, 19,82 s**. Archivo original sin adaptar; PostgreSQL 16 y `pg_dump`/`pg_restore` reales mediante `docker compose exec -T db`. | Se comprobaron recuperación y recarga sintética, reemplazo del destino y error por base inexistente sin archivo residual. No equivalen a una recuperación representativa de producción. |
+| Crear, listar e inspeccionar respaldo | Aprobados `exec api python -m sart.respaldo crear`, `listar` y `exec api pg_restore --list`. Copia de **132.981 bytes**, clientes 16.16. | R2 desactivado; la corrida de origen quedó exitosa con `remoto=None`. No hubo copia externa. |
+| Selección efectiva del destino | Aprobada antes de ambas invocaciones de restauración: etiqueta del proyecto y contenedor, URL sin contraseña y SQL real desde la API con base, usuario, dirección, puerto, directorio, revisión `0010` y marca exclusiva de destino. | No se consideró suficiente cambiar `DATABASE_URL`. Se mantuvo una base testigo independiente. |
+| Sin `--confirmar` | Aprobada: `run --rm --no-deps api ... restaurar` devolvió **2** y el destino mantuvo su contenido. | Base nueva de pruebas; ningún destino habitual. |
+| Restauración local confirmada | Aprobada: comparación de **20 tablas**, excluyendo `corrida` del cotejo idéntico. Las dos tablas públicas quedaron vacías; el resto conservó contenido, incluidas cuentas, configuración, datos de T7/T8 y acuse con fecha. | `corrida` cambia legítimamente durante la creación de la copia. La base testigo y el origen conservaron sus datos propios. |
+| Comando remoto sin confirmar | Aprobado dentro de Docker: `restaurar-r2` devolvió **2**, mostró la base temporal y no descargó ni alteró el destino. | No se repitió con confirmación ni se contactó R2; la transferencia, cifrado y restauración remota simulados siguen siendo evidencia **nativa** de fase 4. |
+| Bloqueos y cierre | Se verificó rechazo previo a conectar de SMTP, cliente S3 y socket externo; API solo en red interna. Sin claves LLM ni correos en Mailpit. | Las bases `sart_prueba_*` se eliminaron mediante sus fixtures; los demás recursos del ensayo se conservaron detenidos. |
+
+Las tres originales cierran las omisiones Docker registradas en 4.3. No se suman a los equivalentes nativos
+como si fueran escenarios distintos. No se detectaron nuevos defectos de producción en estas comprobaciones;
+el [archivo parcial por timeout](hallazgos_operacion.md) continúa pendiente, sin corrección ni repetición del ensayo.
+
+### Medición, evidencia y límites
+
+El paso de restauración local tardó **14,50 s**, incluida su verificación previa del destino. No incluye
+preparar infraestructura, crear el respaldo, recargar fuentes, comprobar todo el contenido ni poner en servicio
+la instalación. **No es un RTO total ni una garantía de producción.** Los **66,30 s** de fase 4 conservan su
+alcance nativo y sintético; no se sustituyen por esta medición ni demuestran cumplimiento continuo del RPO.
+
+Una copia puede contener la corrida de su propia creación todavía `en_curso`, aunque en el origen haya
+terminado después como exitosa. Tras restaurar, esa fila debe contrastarse con el respaldo y sus logs;
+no demuestra por sí sola un proceso interrumpido ni autoriza editarla desde SQL.
+
+Artefactos locales fuera de Git, en `sart_docker54_20261208_a6cce987/evidencia/`: JUnit `tc14_originales.xml`,
+logs originales, `tc14_clientes_docker.jsonl`, `psql_interactivo.json`, `once_consultas_contenedor.log`,
+`logs_follow.log`, identidades anteriores a la restauración, huellas de contenido y registros de cierre.
+El Compose, las guardas, credenciales sintéticas y volcados no se incorporaron al repositorio.
+
+El cierre detuvo **solo los cinco servicios del proyecto de prueba**; conservó su volumen y carpetas.
+Los contenedores anteriores mantuvieron identificadores, estados, arranques, montajes y redes; los cuatro
+volúmenes anteriores siguieron presentes. En las bases de los dos PostgreSQL previamente activos se
+compararon recuentos de fuentes públicas y huellas de contenido de las demás tablas, sin diferencias.
+No se iniciaron las bases detenidas para inspeccionarlas. La demo de `localhost:8081` permaneció activa y
+su salud devolvió `ok`. Las comprobaciones de conservación constan en los inventarios antes/después y `cierre.json`.
+
+En la parada solicitada, PostgreSQL, web y Mailpit terminaron con código 0. API y emisor de logs terminaron
+con 137, sin `OOMKilled` ni error del motor; la API alcanzó a registrar `Application shutdown complete`.
+Se deja constancia del resultado: no acredita un cierre ordenado de todos los procesos ni demuestra por sí
+solo un defecto de producción, pues se utilizaron comandos temporales de supervisión. No se reiniciaron para investigarlo.
+
+El cierre documental comprobó 157 enlaces relativos sin destinos ni anclas faltantes y `git diff --check`
+sin errores. Los 17 PNG aprobados conservaron sus huellas; no se repitieron capturas ni se modificó código.
+
+Continúan pendientes Linux/macOS **nativo**, revisión autónoma por otro integrante, proveedor R2 real,
+SMTP institucional, concurrencia de respaldos y RPO/RTO representativos de producción. Ejecutar clientes
+Linux dentro de contenedores no acredita una instalación nativa en Linux/macOS. No se avanzó a 5.5.
+
+## Revisión final para publicación (5.5)
+
+El **08/12/2026** se actualizaron las referencias remotas: `origin/main` continuaba en `d22e1bd`, ya
+integrado en la rama. Se corrigieron dos referencias generales a Docker que seguían pendientes en el manual,
+sin alterar los resultados históricos ni los hallazgos abiertos.
+
+Se revisaron los nueve documentos Markdown de la propuesta: **164 enlaces relativos válidos**, referencias
+internas y 17 figuras consecutivas. Los PNG son únicos, conservan exactamente las capturas aprobadas y no
+contienen metadatos textuales. Se mantuvo la distinción entre datos sintéticos, Mailpit, ensayos nativos,
+Docker y servicios simulados. No se incorporaron código, configuraciones, credenciales reales ni artefactos temporales.
+
+No se repitieron pruebas aprobadas, recorridos ni capturas. Los resultados de las fases anteriores conservan
+sus versiones y límites; no equivalen a una nueva regresión completa. Sigue pendiente que otro integrante
+compruebe las instrucciones, junto con las limitaciones de plataforma y producción indicadas anteriormente.

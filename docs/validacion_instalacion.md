@@ -46,7 +46,10 @@ Al finalizar se detuvieron únicamente los servicios temporales, conservando sus
 
 ## Pendiente de comprobar
 
-- Renderizado, navegación, formularios y clic de confirmación en navegador: la herramienta perdió la conexión.
+El renderizado, la navegación, los formularios y el clic de confirmación que no pudieron completarse en 1.2
+se comprobaron después en otra demo aislada, sobre la versión integrada de fase 5. Véase el
+[registro visual](validacion_usuario.md); no convierte las instalaciones originales en instalaciones nuevas revalidadas.
+
 - Instalación nativa Linux/macOS; los contenedores Linux no sustituyen esa prueba.
 - Docker con todos los puertos predeterminados, ocupados por servicios existentes; se usaron alternativos.
 - Seguimiento autónomo del README por otro integrante y activación con una aplicación autenticadora física.
@@ -105,19 +108,25 @@ en `correo-prueba:1025`. Para usar ese SMTP desde el backend nativo, configura `
 En una demo local, deja vacías las credenciales R2 y configura `respaldo.externo: false` antes de construir.
 Este ejemplo separa recursos locales; no incorpora las guardas adicionales usadas en la validación 1.2.
 
-## Revisión pendiente del README tras actualizar main
+## Revisión tras actualizar main
 
 El 07/12/2026 se incorporó `origin/main` en `7ba2602` a `docs/manuales-sart`, sin conflictos, mediante el
 commit de integración `215ca0e`. Se conserva el commit documental `aa0c951`. No se repitieron instalaciones ni se
 intervinieron servicios: los resultados anteriores corresponden a `d65f117`, no acreditan los cambios nuevos.
 
-| Cambio incorporado | Revisión documental necesaria |
+| Cambio incorporado | Estado documental y validación posterior |
 |---|---|
-| Suspensión y reactivación de cuentas; migración `0010` | El comando `alembic upgrade head` sigue siendo correcto. Los registros de validación en `0009` son evidencia histórica; queda comprobar la nueva migración y el rechazo de cuentas suspendidas en el entorno aislado de esta documentación antes de ampliar su validación. |
+| Suspensión y reactivación de cuentas; migración `0010` | `alembic upgrade head` sigue siendo correcto. Los registros de 1.2 en `0009` son evidencia histórica. La demo posterior quedó en `0010` y se comprobaron suspensión, reactivación y rechazo de acceso; no se acredita la actualización de cualquier instalación anterior ni una restauración Docker. |
 | `SART_FECHA_DEMO` y herramienta `iniciar_demo.bat` | Distinguir la demo sintética del README del ensayo basado en `sart_real`. La herramienta presupone una base real y recrea `sart_ensayo`, puede cerrar procesos y vaciar Mailpit; no presentarla como instalación inicial ni ejecutarla sobre servicios habituales. Los avisos de antigüedad pueden variar si se configura una fecha simulada. |
-| Prevención de alertas repetidas y nuevos correos | Revisar el texto sobre repetir la demo y las capturas futuras. Evitar afirmar idempotencia de toda la preparación: siguen generándose versiones de pronóstico y registros de ejecución. |
-| Cambios visuales de mapa, acuses y usuarios | Actualizar las futuras capturas sobre la versión integrada. La validación HTTP previa no sustituye una comprobación visual de estas pantallas. |
+| Prevención de alertas repetidas y nuevos correos | Se mantiene la advertencia del README: repetir la preparación no garantiza ausencia de efectos, pues genera versiones de pronóstico y registros de ejecución. La preparación demo no basta para acreditar SMTP. |
+| Cambios visuales de mapa, acuses y usuarios | Se incorporaron 17 capturas aprobadas y los recorridos visuales del manual de usuario. Las limitaciones de MFA, datos sintéticos, altas/bajas canceladas y fechas históricas constan en su registro. |
+| `main` en `d22e1bd`, integrado mediante `5a26719` | Se conservó el README y se incorporaron las instrucciones de carga/Lighthouse. Se corrigió su referencia obsoleta al estado pendiente de TC-08. El proxy de Vite también funciona en `preview`, con destino fijo en `127.0.0.1:8000`. |
 
-No se detectó una instrucción del README que impida continuar la redacción. Se conserva sin cambios hasta
-la revisión final. La redacción del manual de usuario está completa, pero sus capturas, comprobaciones
-visuales y revisión por otro integrante siguen pendientes para la fase 5.
+En esta actualización documental de 5.4 se añadieron enlaces a ambos manuales y se actualizaron los estados
+de revisión. No se repitieron instalaciones ni pruebas Docker. Siguen pendientes Linux/macOS nativo,
+puertos predeterminados ocupados durante 1.2, aplicación autenticadora física y seguimiento por otro integrante.
+
+Posteriormente, en la parte Docker de 5.4, se validaron los comandos de supervisión, SQL y respaldo/restauración
+local en otro proyecto aislado, con puertos alternativos. Véase el
+[registro operativo](validacion_operacion.md#validación-docker-aislada-54). No fue otra instalación limpia ni
+completa las pruebas nativas Linux/macOS o con puertos predeterminados de este documento.
