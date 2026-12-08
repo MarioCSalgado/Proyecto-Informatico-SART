@@ -13,10 +13,9 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from sart.api.centros import Hoy
-from sart.api.dependencias import SesionDB, UsuarioActual
+from sart.api.dependencias import ParametrosVigentes, SesionDB, UsuarioActual
 from sart.db.auditoria import registrar_auditoria
 from sart.db.estado_centros import centros_visibles, estado_de_centros
-from sart.db.supuestos import parametros_vigentes
 from sart.dominio.exportacion import csv_de_estados
 from sart.dominio.roles import Rol
 
@@ -32,6 +31,7 @@ def exportar_centros(
     usuario: UsuarioActual,
     sesion: SesionDB,
     hoy: Hoy,
+    parametros: ParametrosVigentes,
     codigo_deis: int | None = Query(default=None, description="solo este centro"),
 ) -> Response:
     centros = centros_visibles(sesion, usuario)
@@ -51,7 +51,7 @@ def exportar_centros(
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "Este centro no está asignado a su cuenta.")
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No existe un centro con ese código.")
 
-    estados = estado_de_centros(sesion, centros, hoy=hoy, parametros=parametros_vigentes(sesion))
+    estados = estado_de_centros(sesion, centros, hoy=hoy, parametros=parametros)
     registrar_auditoria(
         sesion,
         autor=usuario,

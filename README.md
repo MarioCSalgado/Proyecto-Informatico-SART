@@ -308,3 +308,52 @@ Consulta el [alcance y los resultados](docs/validacion_instalacion.md) y los
 
 Fuentes de datos: DEIS/MINSAL (CC BY-NC), establecimientos (CC0), SINCA/MMA y Open-Meteo;
 las condiciones y atribuciones se detallan en el documento de licencias.
+
+## Pruebas de carga y Lighthouse (TC-08)
+
+### Prueba de carga
+
+Desde la raíz del proyecto, con Docker Desktop abierto y `.env` configurado:
+
+```powershell
+docker compose up -d --build --wait db api web
+.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo
+```
+
+La corrida predeterminada dura 300 segundos y prepara 70 sesiones distintas usando la cuenta demo documentada
+arriba. Para una preliminar de 30 segundos, agrega `-DuracionSegundos 30`; para ejecutar la línea base anterior,
+agrega `-Escenario api`.
+
+El escenario predeterminado `vista-red` mide la apertura de `/red` y sus consultas API; no envía boletines por
+correo. La carga y Lighthouse son mediciones distintas. TC-08 sigue pendiente hasta que la carga cumpla los
+umbrales y se ejecute la corrida completa.
+
+### Lighthouse móvil
+
+Instala las dependencias de la web una vez, si todavía no están instaladas:
+
+```powershell
+npm --prefix web ci
+```
+
+Levanta PostgreSQL y la API local en una terminal:
+
+```powershell
+docker compose up -d db
+Set-Location backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn sart.api.app:app --host 127.0.0.1 --port 8000
+```
+
+En otra terminal, desde la raíz del proyecto, ejecuta:
+
+```powershell
+npm --prefix web run lighthouse
+```
+
+El comando construye la web, inicia su servidor de preview, inicia sesión con la cuenta demo de Subdirector y
+audita `/red` tres veces en modo móvil con red simulada. Los informes locales quedan en `web/.lighthouseci/`.
+
+En Compose, la API se conecta a PostgreSQL por `db:5432`. Para una API ejecutada directamente en el equipo, usa
+en `DATABASE_URL` `127.0.0.1:5432` si el puerto publicado es 5432; el puerto local se configura con
+`POSTGRES_PORT` en `.env`.

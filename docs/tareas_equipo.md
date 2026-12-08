@@ -25,7 +25,7 @@ datos (fuentes y modelo), docs.
 | T10 | Mapa de centros | RF-12, TC-20 | — | M | front | Benjamín Díaz | Hecha (PR #17, 17/11) |
 | T11 | Planificador de horarios y Docker Compose completo | RNF-P-1, RNF-P-2, TC-13 | T2, T3, T4 | M | back | Daniel Aburto | Hecha (17/11, la hizo Mario) |
 | T12 | Boletín redactado con el LLM | RF-8, TC-18 | T4 | M | back | Juan Carvajal | Hecha (17/11) salvo elegir el proveedor del LLM (#12): mientras, sale la plantilla |
-| T13 | Pruebas de carga y de uso | TC-08, TC-10, RNF-R-1, RNF-R-2 | Cuentas de prueba por CLI | M | docs, front | Benjamín Díaz | En curso: TC-08 medido en `GET /centros/estado`; faltan el boletín, Lighthouse y TC-10 con personas |
+| T13 | Pruebas de carga y de uso | TC-08, TC-10, RNF-R-1, RNF-R-2 | Cuentas de prueba por CLI | M | docs, front | Benjamín Díaz | En curso: TC-08 cumplido (carga `vista-red` de 300 s con p95 de apertura 282 ms y Lighthouse aprobado); falta TC-10 con personas |
 | T14 | Cerrar las decisiones abiertas con el equipo | #18, #22, #24, #34, #38, #40, #42 | — | S | docs | Jocabed López | En curso: propuesta escrita (pendientes, 17/11); falta confirmarla con el equipo. #18 y #24 decididas e implementadas (06/12, pendientes #67 a #70) |
 
 ## Detalle
@@ -154,9 +154,20 @@ las decisiones al informe.
 - **Depende de:** cuentas sintéticas preparadas por CLI; no requiere que esté terminada la interfaz de T6.
 - **Avance (16/11/2026):** una carga de 5 minutos sobre `GET /centros/estado` simuló 70 usuarios virtuales con
   una sesión local compartida: 3.209 solicitudes exitosas, 0 fallidas, 10,70 solicitudes/s y p95 de 1.159 ms.
-  Cumple los umbrales de carga en ese endpoint, pero no cierra TC-08: falta repetir sobre el boletín y ejecutar
-  Lighthouse móvil con 4G. El arnés está en `herramientas/pruebas_carga_tc08.mjs` y
+  Cumple los umbrales de carga en ese endpoint, pero no cierra TC-08: falta repetir sobre el boletín. El arnés
+  está en `herramientas/pruebas_carga_tc08.mjs` y
   `herramientas/ejecutar_prueba_carga_tc08.ps1`.
+- **Avance (29/11/2026):** Lighthouse CI auditó `/red` con la cuenta demo de Subdirector, en móvil y con 4G
+  simulada: tres corridas, Performance 93/94/85, accesibilidad 100, buenas prácticas 100, LCP 1,4 s,
+  TBT 320/290/570 ms y CLS 0,018/0/0. Informes locales en `web/.lighthouseci/`.
+- **Escenario de carga TC-08 añadido:** `vista-red` simula cada apertura como una secuencia autenticada de
+  `/red`, `/api/auth/yo`, `/api/referencias` y `/api/centros/estado`; la línea base anterior sigue disponible con
+  `-Escenario api`. Prueba la vista que entrega las cifras de la red, no el envío de correo de RF-8/TC-18.
+  Falta ejecutar la corrida completa de 300 s sobre la aplicación local con
+  `.\herramientas\ejecutar_prueba_carga_tc08.ps1 -UsarCuentaDemo`.
+- **Preliminar (29/11/2026, 30 s):** 70 sesiones únicas, 195 solicitudes exitosas, 125 timeouts,
+  6,50 solicitudes/s, p95 10.018 ms y p95 de apertura 30.082 ms. No cumple los umbrales; diagnosticar antes de
+  ejecutar la corrida de 300 s.
 - **Pendiente:** ejecutar la prueba de uso TC-10 con 3–5 personas y registrar si al menos el 80 % llega en
   4 clics. **Terminado cuando:** TC-08 y TC-10 estén completos y sus resultados documentados.
 
