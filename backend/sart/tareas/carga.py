@@ -47,12 +47,6 @@ COLUMNAS_ESTABLECIMIENTOS = {
     "latitud": "Latitud",
     "longitud": "Longitud",
 }
-COLUMNAS_URGENCIAS = {
-    "establecimiento": "IdEstablecimiento",
-    "anio": "Anio",
-    "semana": "SemanaEstadistica",
-    "causa": "Causa",
-}
 COLUMNAS_SINCA = {
     "fecha": "FECHA (YYMMDD)",
     "hora": "HORA (HHMM)",
@@ -106,11 +100,6 @@ def _numero(texto: Any) -> float | None:
     if texto is None or pd.isna(texto) or str(texto).strip() == "":
         return None
     return float(str(texto).replace(",", "."))
-
-
-def _entero(texto: Any) -> int | None:
-    numero = _numero(texto)
-    return int(numero) if numero is not None else None
 
 
 def _exigir_columnas(datos: pd.DataFrame, columnas: dict[str, str], ruta: Path) -> None:

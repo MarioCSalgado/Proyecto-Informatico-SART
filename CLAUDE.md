@@ -38,7 +38,7 @@ Reglas para usar la especificación:
 
 ## Stack (decidido en el informe y en la E2; no cambiarlo sin acuerdo del equipo)
 
-- **web/**: React + TypeScript + Vite, MUI, react-hook-form + zod, axios. Base: `referencia/ing-software2/main`.
+- **web/**: React + TypeScript + Vite, MUI, zod, axios. Base: `referencia/ing-software2/main`.
 - **backend/**: Python 3.12, un solo paquete `sart` con:
   - `sart/api` → FastAPI (única puerta de entrada a la base; 3 roles; auditoría) — RNF-S-2, RNF-S-4
   - `sart/tareas` → corridas programadas: ingesta 05:00, pronóstico lunes 06:00, alerta ambiental 07:00, boletín antes de 08:00
