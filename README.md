@@ -269,15 +269,15 @@ En nativo, con la base migrada, ejecuta desde `backend/`:
 .venv/bin/python -m sart.demo preparar
 ```
 
-| Rol | Correo |
-|---|---|
-| Jefatura, centro 100001 | `jefatura.capturas@demo.sart` |
-| Subdirector | `subdirector.capturas@demo.sart` |
-| Administrador | `admin@demo.sart` |
+| Rol | Correo | Contraseña de prueba |
+|---|---|---|
+| Jefatura, centro 100001 | `jefatura.capturas@demo.sart` | `demo-WYDVvVkcQmq_jO4I` |
+| Subdirector | `subdirector.capturas@demo.sart` | `demo-WYDVvVkcQmq_jO4I` |
+| Administrador | `admin@demo.sart` | `demo-WYDVvVkcQmq_jO4I` |
 
-Las cuentas nuevas usan la clave pública de prueba `demo-WYDVvVkcQmq_jO4I`. El administrador tiene MFA activado:
+El administrador tiene MFA activado:
 puede iniciar sesión con `123456` si se mantiene `MFA_CODIGO_DESARROLLO=123456` y `COOKIE_SEGURA=false`.
-Estas credenciales son exclusivas de la demostración. Las cuentas existentes conservan su contraseña.
+Estas credenciales son públicas y exclusivas de la demostración. Las cuentas existentes conservan su contraseña.
 
 Comprueba el acceso a **Mi centro**, **Red de centros** y **Administración**, respectivamente.
 Abre el puerto **8080 con Docker** o **5173 con ejecución nativa**; el mensaje del comando demo solo menciona 5173.
@@ -300,7 +300,8 @@ demostración sintética con esquema `0010`, después de integrar `main` en `d22
 Esto no es una nueva instalación completa. Los ensayos posteriores de
 [supervisión y recuperación Docker](docs/validacion_operacion.md#validación-docker-aislada-54) aprobaron
 los comandos locales y las tres pruebas originales de TC-14 con datos sintéticos.
-Siguen pendientes Linux/macOS nativo, R2 real, validación representativa de producción y el seguimiento por otro integrante.
+Siguen pendientes Linux/macOS nativo, R2 real, validación representativa de producción y la revisión independiente
+de los manuales de usuario y operación. Mario comprobó la instalación Docker según el registro enlazado.
 Consulta el [alcance y los resultados](docs/validacion_instalacion.md) y los
 [hallazgos de Swagger y dependencias](docs/hallazgos_instalacion.md); no se declara una validación completa.
 

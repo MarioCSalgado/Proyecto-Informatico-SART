@@ -52,7 +52,7 @@ se comprobaron después en otra demo aislada, sobre la versión integrada de fas
 
 - Instalación nativa Linux/macOS; los contenedores Linux no sustituyen esa prueba.
 - Docker con todos los puertos predeterminados, ocupados por servicios existentes; se usaron alternativos.
-- Seguimiento autónomo del README por otro integrante y activación con una aplicación autenticadora física.
+- Revisión independiente de la ejecución nativa; el comentario de Mario citado al final no la incluye.
 
 Las descargas reales y la transferencia/restauración R2 no formaron parte de esta validación aislada.
 Los [hallazgos de Swagger y npm audit](hallazgos_instalacion.md) se registran por separado, sin correcciones de código.
@@ -130,3 +130,12 @@ Posteriormente, en la parte Docker de 5.4, se validaron los comandos de supervis
 local en otro proyecto aislado, con puertos alternativos. Véase el
 [registro operativo](validacion_operacion.md#validación-docker-aislada-54). No fue otra instalación limpia ni
 completa las pruebas nativas Linux/macOS o con puertos predeterminados de este documento.
+
+## Comprobación independiente de Mario (09/12/2026)
+
+Según su comentario en Trello, Mario siguió el README desde un clon nuevo de `main` (`0127f87`), con proyecto
+y puertos separados. Confirmó Docker (cinco servicios en 3,5 min), salud `ok`, migración `0010`, web, Mailpit,
+alta de administrador, MFA con TOTP real, demo e ingreso de los tres roles con sus permisos.
+Reprodujo el defecto de Swagger y detectó el salto final faltante de `.env.example`.
+Mario comprobó la instalación con Docker. No probó iniciar el backend y el frontend directamente en el
+computador, sin contenedores, ni realizó un recorrido completo por la interfaz.
