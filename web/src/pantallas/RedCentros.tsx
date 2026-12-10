@@ -32,17 +32,17 @@ function FilaCentro({ estado }: { estado: EstadoCentro }) {
         <Link to={`/red/${centro.codigo_deis}`}>{centro.nombre}</Link>
         <span className="tabla__codigo">{centro.tipo} · {centro.codigo_deis}</span>
       </th>
-      <td>{centro.comuna}</td>
-      <td className="tabla__numero">
+      <td data-etiqueta="Comuna">{centro.comuna}</td>
+      <td className="tabla__numero" data-etiqueta="Pronóstico">
         {pronostico ? (
-          <>
+          <span>
             {entero(pronostico.valor)}
             <span className="tabla__rango">{entero(pronostico.limite_inferior)}–{entero(pronostico.limite_superior)}</span>
-          </>
+          </span>
         ) : '—'}
       </td>
-      <td>{pronostico?.nivel ? <NivelAlerta nivel={pronostico.nivel} /> : <span className="tabla__sin-dato">Sin nivel</span>}</td>
-      <td>
+      <td data-etiqueta="Nivel">{pronostico?.nivel ? <NivelAlerta nivel={pronostico.nivel} /> : <span className="tabla__sin-dato">Sin nivel</span>}</td>
+      <td data-etiqueta="Últimas 12 semanas">
         <ol className="calendario" aria-label={`Nivel observado de ${centro.nombre} en las últimas semanas`}>
           {semanas.map((s) => (
             <li key={s.inicio} title={`SE ${s.semana} · ${rangoSemana(s.inicio)}: ${entero(s.consultas)} consultas`}>
@@ -175,7 +175,7 @@ export function PantallaRedCentros() {
         {centros && centros.length > 0 && (
           <>
             <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Seguimiento de centros (desplazable)">
-              <table className="tabla">
+              <table className="tabla tabla--tarjetas">
                 <caption className="oculto-visual">
                   Seguimiento de centros: {filtrados.length} de {centros.length} centros
                 </caption>

@@ -143,7 +143,12 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
           Sin nivel
         </li>
       </ul>
-      <p className="nota">Pasa el cursor sobre un punto para ver el centro; selecciónalo para ver su estación asignada. Mapa base: OpenStreetMap.</p>
+      <p className="nota">
+        {/* instrucción según el dispositivo: con cursor o táctil (App.scss, «hover») */}
+        <span className="solo-cursor">Pasa el cursor sobre un punto para ver el centro; haz clic para ver su nivel y su estación asignada. </span>
+        <span className="solo-tactil">Toca un punto para ver el centro, su nivel y su estación asignada. </span>
+        Mapa base: OpenStreetMap.
+      </p>
     </div>
   )
 }

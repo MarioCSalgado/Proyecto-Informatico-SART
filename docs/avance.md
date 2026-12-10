@@ -1,5 +1,22 @@
 # Avance del código
 
+## RNF-U-1 / RNF-U-2 · Interfaz en celular y pantallas intermedias (10/12/2026)
+
+Rama `fix/interfaz-movil`. Correcciones revisadas en el navegador a 320, 375, 425, 768, 1024 y 1440 px, sin
+desborde de página en ningún ancho:
+
+- **Red de centros y Usuarios:** bajo 600 px cada fila es una tarjeta con el nombre de cada columna
+  (`tabla--tarjetas`); Pronóstico, Nivel, Estado y Acción quedan a la vista sin desplazar.
+- **Menú:** en celular las secciones se reparten en columnas iguales; «Administración» ya no queda oculta.
+- **Encabezado:** cerca de 1024 px «Cerrar sesión» se salía de la pantalla; ahora se ocultan nombre y rol
+  bajo 1280 px y las secciones bajan a una segunda fila bajo 1100 px.
+- **Gráfico de Mi centro:** la primera semana ya no se monta sobre el «0» del eje.
+- **Mapa:** la instrucción cambia según el dispositivo («Pasa el cursor…» o «Toca un punto…»); al tocar un
+  punto se abre la ficha del centro.
+
+Web: lint sin errores, **86 pruebas aprobadas** y build correcto. La interacción táctil se probó con la
+emulación de celular del navegador (clic sobre el punto), no en un teléfono real.
+
 ## RF-9 / RF-16 · Suspensión y reactivación de cuentas, #18 y #24 (06/12/2026)
 
 Rama `feat/suspension-cuentas`. El administrador suspende y reactiva cuentas desde

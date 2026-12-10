@@ -350,7 +350,7 @@ export function UsuariosAdministracion() {
       )}
       {!!cuentas?.length && (
         <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Usuarios y permisos (desplazable)">
-          <table className="tabla">
+          <table className="tabla tabla--tarjetas">
             <caption className="oculto-visual">Usuarios y permisos</caption>
             <thead><tr>{COLUMNAS.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>
@@ -359,14 +359,14 @@ export function UsuariosAdministracion() {
                   <th scope="row" className="tabla__centro">
                     {c.nombre}<span className="tabla__codigo">{c.correo}</span>
                   </th>
-                  <td>{ETIQUETA_ROL[c.rol]}{c.rol === 'administrador' && !c.mfa_activo && ' (MFA sin activar)'}</td>
-                  <td>
+                  <td data-etiqueta="Rol">{ETIQUETA_ROL[c.rol]}{c.rol === 'administrador' && !c.mfa_activo && ' (MFA sin activar)'}</td>
+                  <td data-etiqueta="Centro o alcance">
                     {c.rol !== 'jefatura' ? 'Toda la red'
                       : c.centros.length ? c.centros.map((x) => x.nombre).join(', ')
                         : <span className="tabla__sin-dato">Sin centros asignados</span>}
                   </td>
-                  <td><EstadoDeCuenta cuenta={c} /></td>
-                  <td className="acciones">
+                  <td data-etiqueta="Estado"><EstadoDeCuenta cuenta={c} /></td>
+                  <td className="acciones" data-etiqueta="Acción">
                     {c.rol === 'jefatura' && (
                       <button type="button" className="boton-enlace" onClick={() => setDialogo(c)}
                         aria-label={`Centros de ${c.nombre}`}>Centros</button>

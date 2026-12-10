@@ -9,7 +9,7 @@ import { NivelAlerta } from './NivelAlerta.tsx'
 
 const ANCHO = 640
 const ALTO = 260
-const M = { arriba: 18, derecha: 92, abajo: 30, izquierda: 48 }
+const M = { arriba: 18, derecha: 92, abajo: 36, izquierda: 48 }
 
 function pasoRedondo(maximo: number): number {
   const bruto = maximo / 4
@@ -79,10 +79,13 @@ export function GraficoConsultas({ semanas, pronostico }: Props) {
         <circle className="grafico__punto grafico__punto--pronostico" cx={x(puntos - 1)} cy={y(pronostico.valor)} r="6" />
       )}
       {semanas.map((s, i) => (puntos - 1 - i) % 3 === 0 && (
-        <text key={s.inicio} className="grafico__eje" x={x(i)} y={ALTO - 8} textAnchor="middle">SE {s.semana}</text>
+        // la primera semana se alinea a la izquierda de su marca para no tocar el «0» del eje vertical
+        <text key={s.inicio} className="grafico__eje" x={x(i)} y={ALTO - 6} textAnchor={i === 0 ? 'start' : 'middle'}>
+          SE {s.semana}
+        </text>
       ))}
       {pronostico && (
-        <text className="grafico__eje grafico__eje--pronostico" x={x(puntos - 1)} y={ALTO - 8} textAnchor="middle">
+        <text className="grafico__eje grafico__eje--pronostico" x={x(puntos - 1)} y={ALTO - 6} textAnchor="middle">
           SE {pronostico.semana}
         </text>
       )}

@@ -441,6 +441,12 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   background: var(--superficie-suave); color: var(--texto-medio);
 }
 .mapa-centros__aviso { background: var(--lavado-teal); }
+/* Instrucciones del mapa: con cursor (hover) o táctil */
+.solo-tactil { display: none; }
+@media (hover: none) {
+  .solo-cursor { display: none; }
+  .solo-tactil { display: inline; }
+}
 
 /* Tablas: desplazamiento horizontal propio en pantallas angostas */
 .tabla-contenedor {
@@ -491,11 +497,27 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 /* ---------- Pantallas angostas ---------- */
-@media (max-width: 900px) {
-  .encabezado { grid-template-columns: 1fr auto; padding: 12px 16px; row-gap: 10px; }
-  .encabezado__nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; padding: 0; }
+/* Encabezado en pantallas intermedias: sin nombre ni rol (quedan las iniciales), para que «salir» no se salga
+   de la pantalla cerca de 1024 px; bajo 1100 px las secciones pasan a una segunda fila */
+@media (max-width: 1280px) {
   .encabezado__datos { display: none; }
+}
+@media (max-width: 1100px) {
+  .encabezado { grid-template-columns: 1fr auto; padding: 12px var(--margen-lateral); row-gap: 10px; }
+  .encabezado__nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; padding: 0; }
   .logo__lema { display: none; }
+}
+/* En celular todas las secciones se ven a la vez: columnas iguales, ícono sobre el texto */
+@media (max-width: 600px) {
+  .encabezado__nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .encabezado__enlace {
+    flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 2px;
+    border-radius: var(--radio-bloque); font-size: 0.72rem; line-height: 1.2; white-space: normal; text-align: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .encabezado { padding: 12px 16px; }
   .app__contenido { padding: 24px 16px 40px; }
   .pie { padding: 20px 16px; }
   .cabecera-pagina { flex-direction: column; align-items: flex-start; }
@@ -564,6 +586,29 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .tabla tbody tr { transition: background-color var(--trans); &:hover { background: var(--superficie-suave); } }
 .tabla-carga { margin-top: 20px; }
+
+/* Tablas que en celular se leen como tarjetas: una por fila, cada dato con el nombre de su columna
+   (data-etiqueta), sin desplazamiento horizontal. El encabezado queda para los lectores de pantalla. */
+@media (max-width: 600px) {
+  .tabla-contenedor:has(.tabla--tarjetas) { overflow-x: visible; }
+  .tabla.tabla--tarjetas {
+    min-width: 0;
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    tbody, tr { display: block; }
+    tr { padding: 14px var(--relleno-tarjeta-x); border-top: 1px solid var(--borde); }
+    tbody th, td { display: block; min-width: 0; padding: 4px 0; border-top: none; }
+    tbody th { padding-left: 0; padding-bottom: 8px; }
+    td { display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: right; }
+    td::before {
+      content: attr(data-etiqueta); flex-shrink: 0; color: var(--texto-medio); text-align: left;
+      font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    td.acciones { justify-content: flex-start; flex-wrap: wrap; text-align: left; &::before { width: 100%; } }
+    td.acciones:empty { display: none; }
+    td:has(.calendario) { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .calendario { flex-wrap: wrap; }
+  }
+}
 
 /* Calendario de calor: 12 cuadros chicos con la abreviatura del nivel (RNF-U-1) */
 .calendario {
