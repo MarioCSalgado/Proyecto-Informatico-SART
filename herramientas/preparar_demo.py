@@ -53,7 +53,8 @@ def recrear_ensayo() -> None:
         'psql -q -U "$POSTGRES_USER" -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity '
         f"WHERE datname IN ('{BASE_REAL}', '{BASE_ENSAYO}') AND pid <> pg_backend_pid()\" >/dev/null && "
         f'dropdb -U "$POSTGRES_USER" --if-exists --force {BASE_ENSAYO} && '
-        f'createdb -U "$POSTGRES_USER" -T {BASE_REAL} {BASE_ENSAYO}'
+        # file_copy: con la estrategia por defecto (wal_log) PostgreSQL se cayó al copiar (09/12)
+        f'createdb -U "$POSTGRES_USER" -S file_copy -T {BASE_REAL} {BASE_ENSAYO}'
     )
 
 
