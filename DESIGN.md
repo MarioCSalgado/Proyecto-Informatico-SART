@@ -124,7 +124,9 @@ cursor, borde y texto en verde azulado y fondo `--lavado-teal`.
 ### Encabezado
 Azul noche a todo el ancho, 76 px de alto. Logo a la izquierda; secciones al centro; iniciales en un círculo
 `--azul-noche-claro`, nombre, rol y «salir» a la derecha. **La sección activa es una píldora `--azul-noche-claro`
-con texto blanco**; las demás, texto blanco al 72 %.
+con texto blanco**; las demás, texto blanco al 72 %. Bajo 1280 px se ocultan nombre y rol (quedan las iniciales);
+bajo 1100 px las secciones pasan a una segunda fila, y en celular (600 px) se reparten en columnas iguales con el
+ícono sobre el texto, para que todas, incluida «Administración», queden a la vista.
 
 ### Cabecera de página
 Antetítulo como etiqueta en píldora (`--lavado-teal`, texto `--teal-texto`), título h1 en Figtree 34 px, bajada en
@@ -172,7 +174,9 @@ franja de 4 px `--error-texto`. Los avisos de nivel usan los colores del nivel y
 ### Tabla
 Encabezado en `--superficie-suave` con etiquetas en mayúsculas de 12–13 px; filas de 52 px con separador 1 px
 `--borde`; cifras tabulares alineadas a la derecha. En pantallas angostas, desplazamiento horizontal propio de la
-tabla (nunca de la página).
+tabla (nunca de la página). Las tablas que se consultan desde el celular (red de centros, usuarios) llevan la clase
+`tabla--tarjetas`: bajo 600 px cada fila es una tarjeta y cada dato muestra el nombre de su columna
+(`data-etiqueta`), para que el nivel y las acciones no queden fuera de la pantalla.
 
 ### Gráfico de consultas
 Observado: línea continua azul noche de 3 px. Pronóstico: línea discontinua verde azulado. Intervalo de 90 %: banda
