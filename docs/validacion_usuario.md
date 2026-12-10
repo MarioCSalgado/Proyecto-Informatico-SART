@@ -1,56 +1,43 @@
 # Validación visual del manual de usuario
 
 Registro de las subtareas 5.2–5.4, **7–8/12/2026**. Complementa el [manual de usuario](manual_usuario.md)
-y conserva el alcance histórico de las validaciones de [instalación](validacion_instalacion.md) y
-[operación](validacion_operacion.md). La usuaria revisó y aprobó las **17 capturas** antes de incorporarlas.
+y las validaciones de [instalación](validacion_instalacion.md) y [operación](validacion_operacion.md).
 
 ## Versión y entorno
 
 - Código de `main` en `d22e1bd`, integrado mediante `5a26719` en `docs/manuales-sart`.
-- Demo aislada en `http://localhost:8081`, base `sart_capturas_f52_20261207`, esquema `0010`.
-- Fecha de la aplicación simulada: **07/12/2026, SE 49**; no se cambió el reloj del equipo.
-- Datos sintéticos: 20 centros, cinco cuentas y 12 alertas. No es un backtest ni una medición de precisión.
-- SMTP dirigido a Mailpit local, sin reenvío externo; se conservaron los 17 correos de preparación.
-  La API quedó en una red interna, sin descargas de fuentes reales, R2 ni LLM. Los planificadores permanecieron detenidos.
-- Se conservaron las bases anteriores y los cuatro volúmenes; sus recuentos se compararon con la evidencia previa.
+- Demo aislada con esquema `0010` y fecha simulada **07/12/2026, SE 49**, sin cambiar el reloj del equipo.
+- Datos sintéticos: 20 centros, cinco cuentas y 12 alertas.
+- Correo mediante Mailpit local, sin SMTP externo ni acceso a fuentes reales, R2 o LLM.
+  Los planificadores permanecieron detenidos y se conservaron los entornos anteriores.
 
 ## Comprobaciones ejecutadas
 
 | Recorrido | Evidencia y resultado | Alcance |
 |---|---|---|
 | Acceso y navegación | Ingreso de los tres roles, segundo paso de administración, navegación y cierre de sesión correctos. | MFA con código fijo de desarrollo; no con una aplicación autenticadora física. |
-| Correo y acuse | Mailpit recibió los mensajes. Abrir el enlace no confirmó; pulsar Confirmar lectura registró fecha y estado en T8. Un enlace sin sesión volvió al mismo acuse después del ingreso. | Se confirmó la notificación actual de jefatura; el acuse anterior a confirmar se capturó antes de esa operación, sin revertirlo después. |
+| Correo y acuse | Mailpit recibió los mensajes. Abrir el enlace no confirmó; Confirmar lectura registró fecha y estado en T8. Tras iniciar sesión se volvió al mismo acuse. | Se confirmó una notificación de jefatura; se capturó el acuse antes y después de confirmar. |
 | Jefatura | Selector de seis centros, pronósticos y niveles, gráfico/tabla, dotación y calidad del aire comprobados. | Los centros sin historia y el SUR sin horario mostraron sus limitaciones. No se validaron supuestos de dotación ni ubicaciones reales. |
 | Historial | Filtros por centro, semanas y nivel, estado propio y fecha, conteos por destinatarios, cero válido, ausencia de observación y Atención sin correo. | Los reenvíos, fallos y escalamientos ya estaban preparados con fechas simuladas; no se esperaron plazos reales ni se activó el planificador en el recorrido visual. |
 | Red de centros | Filtros cambiaron mapa y tabla, sin cambiar tarjetas globales. Ficha del punto y detalle desde el nombre del centro funcionaron. | Cartografía y fuentes externas autorizadas; atribución OpenStreetMap visible. Las coordenadas DEMO son ficticias. |
 | Exportación | Botones de descarga correctos. CSV de un centro: solo el elegido; Exportar red CSV: 20 centros aunque la tabla tuviera seis coincidencias. | Comprobación del contenido de las respuestas; no acredita su importación en todas las versiones de Excel. |
-| Usuarios | Listado y asignaciones, formulario, aceptación obligatoria, aviso de continuidad y rechazo de acceso de una cuenta suspendida. Se reactivó y volvió a suspender la cuenta sintética. | Crear y dar de baja se cancelaron; no se acredita un alta ni una baja completa en esta revisión. La jefatura principal no se suspendió. |
+| Usuarios | Listado, asignaciones, formulario, aceptación obligatoria, aviso de continuidad, reactivación y suspensión comprobados. Se rechazó el acceso de la cuenta suspendida. | Crear y dar de baja se cancelaron; no se acredita un alta ni una baja completa. |
 | Umbrales | Guardado manual 620/780, motivo obligatorio, restablecimiento a 440/470 y rechazo con historia insuficiente, conservando el manual. | El ejemplo quedó restituido a 600/750. No se ejecutó ni cerró un ciclo anual. |
 | Parámetros e historial | `k` cambió de 0,4 a 0,5 y volvió a 0,4; el historial mostró autores, motivos y valores anteriores/nuevos de las operaciones reales. | No se ejecutaron pronósticos durante esos cambios. |
 
-En 5.2 también pasaron la compilación TypeScript/build y **42 pruebas frontend**. Son evidencia de preparación,
-no pruebas repetidas durante la redacción de 5.4 ni una nueva regresión completa de backend.
+En la preparación de 5.2 pasaron TypeScript/build y **42 pruebas frontend**. No se repitieron en 5.4
+ni constituyen una regresión completa de backend.
 
 ## Capturas y comprobación documental
 
-Se utilizaron Puppeteer y Chrome 158. Los 17 PNG de [la carpeta de imágenes](imagenes/manual_usuario/)
-tienen **1600 × 1100 píxeles**. En las figuras del historial se ajustaron únicamente preferencias nativas
-de tipografía y escala de un perfil temporal de Chrome para mostrar las nueve columnas; no se cambió CSS,
-se ocultaron columnas ni se reconstruyeron tablas. El correo se amplió y su token visible se redactó.
+Se obtuvieron **17 capturas de 1600 × 1100 px** con Puppeteer y Chrome 158, revisadas y aprobadas por la usuaria.
+Las [imágenes](imagenes/manual_usuario/) siguen el orden de las instrucciones como figuras 1–17.
+Para mostrar las columnas del historial se ajustaron preferencias de tipografía y escala del navegador,
+sin cambiar la interfaz ni ocultar columnas. El token del correo se redactó.
 
-Las figuras 1–17 siguen el orden de las instrucciones, no el número del archivo. Cada PNG se incorpora
-una sola vez; la figura de umbrales y parámetros se referencia desde ambas secciones. Se comprobaron
-existencia, mayúsculas, dimensiones, integridad PNG, ausencia de duplicados por SHA-256, rutas relativas y
-referencias internas. Las figuras no muestran contraseñas, códigos MFA, tokens ni personas reales.
-La revisión no requiere repetir las capturas aprobadas.
-
-Se renderizó el manual con el procesador Markdown de GitHub y se abrió ese HTML localmente en Chrome:
-las 17 imágenes cargaron con sus dimensiones originales, sin desbordar el ancho de lectura. No se hicieron
-capturas nuevas ni solicitudes externas durante esa comprobación. Se verificaron 151 enlaces relativos
-entre los siete documentos revisados, sin destinos ni referencias internas faltantes.
-
-Los 17 PNG se incluyen junto con el Markdown mediante rutas relativas para su visualización en GitHub.
-La comprobación de renderizado descrita aquí fue local, anterior a la publicación de la rama.
+Se comprobó localmente el renderizado del manual con el procesador Markdown de GitHub: las imágenes
+cargaron sin desbordar el ancho de lectura. Se verificaron enlaces, referencias internas, ausencia de
+imágenes duplicadas y de credenciales visibles. Se utilizan rutas relativas para su publicación.
 
 ## Hallazgos y limitaciones
 
@@ -62,35 +49,47 @@ asignaciones y su historial; su estado pasa a Suspendida y se bloquean acceso y 
 
 Evidencia: [texto configurado](../config/parametros.yaml), [formulario y avisos](../web/src/pantallas/UsuariosAdministracion.tsx),
 [suspensión y baja](../backend/sart/db/cuentas.py) y [modelo de usuario](../backend/sart/db/modelos.py).
-El recorrido reactivó y suspendió una cuenta manteniéndola en el listado. No se observó una eliminación al suspender.
-
-Queda coordinar la aclaración con quien mantiene las cuentas y el texto de finalidad, revisando su versión
-y el tratamiento de las aceptaciones. No se modificó el texto del sistema ni se aprobó una política nueva
-de conservación o de cierre del proyecto. La guía distingue el comportamiento implementado de ese pendiente.
+Queda coordinar la aclaración del texto y el tratamiento de las aceptaciones. No se modificó el sistema
+ni se aprobó una política nueva de conservación.
 
 ### Fechas de dos ejemplos sintéticos
 
-El generador privado de 5.2 fijó la emisión a las 12:00 UTC, pero simuló el envío y el acuse desde una hora
-anterior del mismo día. Se identificaron estos registros en la copia de pruebas:
+La preparación de 5.2 dejó dos alertas con confirmación anterior a su emisión:
 
 | Alerta sintética | Emisión UTC | Confirmación UTC |
 |---|---|---|
 | 1 | 27/10/2026 12:00:00 | 27/10/2026 02:37:06 |
 | 5 | 01/12/2026 12:00:00 | 01/12/2026 02:37:06 |
 
-Es una incoherencia de preparación, no una demostración de fallo del acuse de producción. No se corrigieron
-fechas ni código. La figura 8 usa la alerta actual, cronológicamente coherente; la figura 11 ilustra conteos,
-sin presentar fechas individuales de confirmación. Queda revisar esos ejemplos antes de usarlos como
-evidencia de cronología histórica. Esta demo no sustituye la validación histórica de TC-19 ni valida TC-12.
+Es una incoherencia de los datos sintéticos, no un fallo demostrado del acuse de producción. Las capturas
+de esos ejemplos no presentan fechas individuales de confirmación. Deben revisarse antes de utilizarlos
+como evidencia de cronología histórica; no se corrigieron fechas ni código.
 
 ### Pendientes separados
 
-- Revisión autónoma de las instrucciones por otro integrante y acceso con una aplicación TOTP física.
+- Revisión de los manuales de usuario y operación por otro integrante y MFA móvil con una aplicación TOTP física.
+  La [instalación Docker fue comprobada por Mario](validacion_instalacion.md#comprobación-independiente-de-mario-09122026).
 - Linux/macOS nativo. Las comprobaciones Docker se completaron después en
   [un ensayo operativo separado](validacion_operacion.md#validación-docker-aislada-54); no son parte del recorrido visual.
-- Proveedor R2 real y RPO/RTO representativos de producción; los ensayos anteriores siguen siendo sintéticos.
+- R2 real y RPO/RTO representativos de producción, según la [validación de operación](validacion_operacion.md).
 - Los hallazgos previos de [Swagger/dependencias](hallazgos_instalacion.md) y
   [respaldos parciales](hallazgos_operacion.md) conservan sus propios alcances y pendientes.
 
-En esta parte documental de 5.4 no se ejecutaron esas validaciones, no se repitieron capturas ni se
-modificaron código, configuraciones, bases o servicios.
+La demostración no valida precisión predictiva, TC-12 ni el backtest de TC-19 con datos reales.
+
+## Prueba exploratoria posterior en dispositivo real
+
+Registro añadido el **10/12/2026**, a partir del recorrido manual y las capturas aportadas por la usuaria
+en un **Samsung Galaxy A16**, por Wi-Fi local y sobre la demo sintética aislada. Es independiente de las
+17 capturas del manual; las imágenes móviles permanecen en la conversación y no están en el repositorio.
+
+| Comprobación | Evidencia y resultado | Alcance |
+|---|---|---|
+| Acceso y selección de centro | Confirmó el inicio de sesión de jefatura, acceso a Mi centro y selección de establecimiento. | No cubre todos los recorridos ni MFA móvil de administración. |
+| Administración con Sitio de escritorio | Informó dificultad para visualizar el botón de cierre de sesión; aportó una captura. | Pendiente de reproducción; no se comprobó el cierre de sesión. |
+| Red de centros sin Sitio de escritorio | La captura muestra la navegación, el botón Exportar red CSV y las tarjetas. | No se comprobaron la exportación, el mapa, los filtros ni el resto de la página. |
+
+Queda reproducir la dificultad del cierre de sesión antes de seleccionar una corrección. No se registraron
+la versión del navegador, el ancho efectivo ni la fecha exacta del recorrido. **No completa TC-10** ni
+acredita accesibilidad integral o RNF-U-3 entre 360 y 1920 px: es evidencia exploratoria de un dispositivo,
+sin validación con 3 a 5 participantes ni medición del criterio de éxito.

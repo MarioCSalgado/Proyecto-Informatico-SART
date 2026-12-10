@@ -300,7 +300,8 @@ demostración sintética con esquema `0010`, después de integrar `main` en `d22
 Esto no es una nueva instalación completa. Los ensayos posteriores de
 [supervisión y recuperación Docker](docs/validacion_operacion.md#validación-docker-aislada-54) aprobaron
 los comandos locales y las tres pruebas originales de TC-14 con datos sintéticos.
-Siguen pendientes Linux/macOS nativo, R2 real, validación representativa de producción y el seguimiento por otro integrante.
+Siguen pendientes Linux/macOS nativo, R2 real, validación representativa de producción y la revisión independiente
+de los manuales de usuario y operación. Mario comprobó la instalación Docker según el registro enlazado.
 Consulta el [alcance y los resultados](docs/validacion_instalacion.md) y los
 [hallazgos de Swagger y dependencias](docs/hallazgos_instalacion.md); no se declara una validación completa.
 
