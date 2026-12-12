@@ -13,7 +13,8 @@ Rama `feat/despliegue-azure`.
   memoria) y el planificador, con 2 GB, se quedaba sin memoria. Ahora lee solo las 10 que usa la normalización
   (362 MB); misma carga (prueba `test_rf1_real_lee_solo_las_columnas_que_usa` y regresión con el archivo real).
 - **RF-7 paso 3 desde el mapa:** la ficha de cada punto trae «Ver detalle del centro» (`/red/<código>`, solo
-  administrador y subdirector, como la red).
+  administrador y subdirector, como la red). Donde los puntos se tapan al zoom actual (menos de 22 px, p. ej.
+  Concepción), el clic abre una ficha con todos los centros de ese lugar, su nivel y su enlace.
 - **RF-10 / RF-9:** en Historial de alertas, una cuenta con un solo centro visible lo ve fijo, sin «Todos los
   centros visibles» (la API ya filtraba).
 
