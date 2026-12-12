@@ -152,7 +152,7 @@ export function PantallaHistorialAlertas() {
   }
 
   return (
-    <div className="pagina">
+    <div className="pagina pagina--ancha">
       <CabeceraPagina antetitulo="Alertas de demanda" titulo="Historial de alertas" />
 
       <form className="filtros filtros--historial" aria-label="Filtros del historial" onSubmit={aplicar}>
