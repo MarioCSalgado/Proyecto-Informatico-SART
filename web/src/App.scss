@@ -580,6 +580,20 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .tabla__codigo { display: block; color: var(--texto-suave); font-size: 0.8rem; font-weight: 400; }
 .tabla__sin-dato { color: var(--texto-suave); }
+.tabla__sin-corte { display: block; white-space: nowrap; }
+/* Historial (RF-10): 7 columnas; el centro no necesita 220 px y la notificación puede usar dos líneas */
+.tabla.tabla--historial {
+  tbody th { min-width: 170px; }
+  tbody th, td { vertical-align: top; }
+  td:nth-of-type(3) { min-width: 150px; }
+  th:last-child, td:last-child { padding-right: var(--relleno-tarjeta-x); }
+  @media (max-width: 1280px) and (min-width: 601px) {
+    thead th { white-space: normal; vertical-align: bottom; }
+    thead th, tbody th, td { padding-left: 10px; padding-right: 10px; }
+    tbody th { min-width: 120px; }
+    td:nth-of-type(3) { min-width: 120px; }
+  }
+}
 /* El nombre del centro es el encabezado de su fila: se lee como texto, no como encabezado de columna */
 .tabla tbody th {
   padding: 14px 16px; padding-left: var(--relleno-tarjeta-x); border-top: 1px solid var(--borde); background: none;
