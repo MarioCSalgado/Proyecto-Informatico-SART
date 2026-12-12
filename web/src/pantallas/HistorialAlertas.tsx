@@ -9,13 +9,15 @@ import {
 } from '../servicios/alertas.ts'
 import { entero, rangoSemana } from '../utilidades/formato.ts'
 
-// El acuse (RF-15) va junto al nivel: con 9 columnas, en una pantalla de notebook lo último queda fuera de vista.
-const COLUMNAS = [
-  'Centro', 'Emisión', 'Semana objetivo', 'Nivel', 'Notificación y acuse', 'Pronóstico', 'Consultas observadas',
-  'Comparación', 'Dotación sugerida',
+// 7 columnas para que todo quepa en un notebook: la emisión va bajo su semana y la comparación con el umbral
+// bajo las consultas observadas. El acuse (RF-15) va junto al nivel. [nombre, ¿cifra alineada a la derecha?]
+const COLUMNAS: [string, boolean][] = [
+  ['Centro', false], ['Semana', false], ['Nivel', false], ['Notificación y acuse', false], ['Pronóstico', true],
+  ['Observadas', true], ['Dotación sugerida', false],
 ]
 const FECHA_LOCAL = new Intl.DateTimeFormat('es-CL', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago',
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  timeZone: 'America/Santiago',
 })
 const ETIQUETAS: Record<EstadoNotificacion, [singular: string, plural: string]> = {
   enviada: ['enviada sin confirmar', 'enviadas sin confirmar'],
@@ -63,27 +65,42 @@ function FilaAlerta({ alerta }: { alerta: AlertaHistorica }) {
       <th scope="row" className="tabla__centro">
         {centro.nombre}<span className="tabla__codigo">{centro.codigo_deis}</span>
       </th>
-      <td><time dateTime={fecha_emision}>{FECHA_LOCAL.format(new Date(fecha_emision))}</time></td>
-      <td>
-        SE {pronostico.semana} · {pronostico.anio}
-        <span className="tabla__rango">{rangoSemana(pronostico.inicio_semana)}</span>
+      {/* Cada celda envuelve su contenido en un span: en celular la celda es una fila «etiqueta · dato» */}
+      <td data-etiqueta="Semana">
+        <span>
+          <span className="tabla__sin-corte">SE {pronostico.semana} · {pronostico.anio}</span>
+          <span className="tabla__rango">{rangoSemana(pronostico.inicio_semana)}</span>
+          <span className="tabla__rango tabla__sin-corte">
+            Emitida <time dateTime={fecha_emision}>{FECHA_LOCAL.format(new Date(fecha_emision))}</time>
+          </span>
+        </span>
       </td>
-      <td><NivelAlerta nivel={nivel} /></td>
-      <td><Notificaciones datos={alerta.notificaciones} /></td>
-      <td className="tabla__numero">
-        {entero(pronostico.valor)}
-        <span className="tabla__rango">{entero(pronostico.limite_inferior)}–{entero(pronostico.limite_superior)}</span>
+      <td data-etiqueta="Nivel"><NivelAlerta nivel={nivel} /></td>
+      <td data-etiqueta="Notificación y acuse"><span><Notificaciones datos={alerta.notificaciones} /></span></td>
+      <td className="tabla__numero" data-etiqueta="Pronóstico">
+        <span>
+          {entero(pronostico.valor)}
+          <span className="tabla__rango">{entero(pronostico.limite_inferior)}–{entero(pronostico.limite_superior)}</span>
+        </span>
       </td>
-      <td className="tabla__numero">
-        {observacion.consultas === null ? <span className="tabla__sin-dato">Sin dato</span> : entero(observacion.consultas)}
+      <td className="tabla__numero" data-etiqueta="Observadas">
+        {observacion.consultas === null ? (
+          <span className="tabla__sin-dato">{resultadoObservado(observacion)}</span>
+        ) : (
+          <span>
+            {entero(observacion.consultas)}
+            <span className="tabla__rango">{resultadoObservado(observacion)}</span>
+          </span>
+        )}
       </td>
-      <td>{resultadoObservado(observacion)}</td>
-      <td>
+      <td data-etiqueta="Dotación sugerida">
         {dotacion ? (
-          <>
-            {entero(dotacion.profesionales)} {dotacion.profesionales === 1 ? 'profesional' : 'profesionales'}
+          <span>
+            <span className="tabla__sin-corte">
+              {entero(dotacion.profesionales)} {dotacion.profesionales === 1 ? 'profesional' : 'profesionales'}
+            </span>
             {dotacion.por_validar && <span className="tabla__rango">Supuestos por validar</span>}
-          </>
+          </span>
         ) : <span className="tabla__sin-dato">Sin dotación registrada</span>}
       </td>
     </tr>
@@ -135,7 +152,7 @@ export function PantallaHistorialAlertas() {
   }
 
   return (
-    <div className="pagina">
+    <div className="pagina pagina--ancha">
       <CabeceraPagina antetitulo="Alertas de demanda" titulo="Historial de alertas" />
 
       <form className="filtros filtros--historial" aria-label="Filtros del historial" onSubmit={aplicar}>
@@ -218,14 +235,20 @@ export function PantallaHistorialAlertas() {
           </div>
         )}
         {filas?.length === 0 && (
-          <TablaVacia titulo="Historial de alertas emitidas" columnas={COLUMNAS}
+          <TablaVacia titulo="Historial de alertas emitidas" columnas={COLUMNAS.map(([columna]) => columna)}
             mensaje={hayFiltros ? 'Ninguna alerta coincide con los filtros' : 'Todavía no hay alertas emitidas'} />
         )}
         {filas && filas.length > 0 && (
           <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Alertas emitidas (desplazable)">
-            <table className="tabla">
+            <table className="tabla tabla--tarjetas tabla--historial">
               <caption className="oculto-visual">Historial de alertas emitidas</caption>
-              <thead><tr>{COLUMNAS.map((columna) => <th key={columna} scope="col">{columna}</th>)}</tr></thead>
+              <thead>
+                <tr>
+                  {COLUMNAS.map(([columna, cifra]) => (
+                    <th key={columna} scope="col" className={cifra ? 'tabla__numero' : undefined}>{columna}</th>
+                  ))}
+                </tr>
+              </thead>
               <tbody>{filas.map((alerta) => <FilaAlerta key={alerta.id} alerta={alerta} />)}</tbody>
             </table>
           </div>

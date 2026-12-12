@@ -100,8 +100,8 @@ describe('RF-10 · Historial de alertas', () => {
     })))
 
     const tabla = await screen.findByRole('table', { name: 'Historial de alertas emitidas' })
-    // el acuse (RF-15) va junto al nivel: con 9 columnas, lo último queda fuera de la pantalla
-    expect(within(tabla).getAllByRole('columnheader').map((c) => c.textContent).slice(3, 5))
+    // el acuse (RF-15) va junto al nivel, antes de las cifras
+    expect(within(tabla).getAllByRole('columnheader').map((c) => c.textContent).slice(2, 4))
       .toEqual(['Nivel', 'Notificación y acuse'])
     const filas = within(tabla).getAllByRole('row').slice(1)
     casos.forEach(([, etiqueta], i) => expect(within(filas[i]!).getByText(etiqueta)).toBeInTheDocument())
