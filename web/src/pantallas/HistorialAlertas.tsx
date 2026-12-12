@@ -92,6 +92,7 @@ function FilaAlerta({ alerta }: { alerta: AlertaHistorica }) {
 
 export function PantallaHistorialAlertas() {
   const { centros, cargando: cargandoCentros, error: errorCentros } = useEstadoCentros()
+  const unico = centros?.length === 1 ? centros[0]!.centro : null
   const [filtros, setFiltros] = useState<FiltrosHistorial>({})
   const [aplicados, setAplicados] = useState<FiltrosHistorial>({})
   const [resultado, setResultado] = useState<{
@@ -141,10 +142,12 @@ export function PantallaHistorialAlertas() {
         <div className="campo">
           <label htmlFor="historial-centro">Centro</label>
           <div className="campo__caja">
-            <select id="historial-centro" value={filtros.codigo_deis ?? ''}
-              disabled={cargandoCentros || Boolean(errorCentros)}
+            {/* RF-9: con un solo centro visible (jefatura) queda fijo; la API ya filtra por la cuenta */}
+            <select id="historial-centro" value={unico ? unico.codigo_deis : filtros.codigo_deis ?? ''}
+              disabled={cargandoCentros || Boolean(errorCentros) || Boolean(unico)}
               onChange={(e) => setFiltros({ ...filtros, codigo_deis: Number(e.target.value) || undefined })}>
-              <option value="">{cargandoCentros ? 'Cargando centros…' : 'Todos los centros visibles'}</option>
+              {!unico &&
+                <option value="">{cargandoCentros ? 'Cargando centros…' : 'Todos los centros visibles'}</option>}
               {centros?.map(({ centro }) =>
                 <option key={centro.codigo_deis} value={centro.codigo_deis}>{centro.nombre}</option>,
               )}

@@ -10,6 +10,7 @@ import clienteApi from '../servicios/clienteApi.ts'
 
 const CHIGUAYANTE = { codigo_deis: 100001, nombre: 'SAR Chiguayante', tipo: 'SAR', comuna: 'Chiguayante' }
 const LORENZO = { codigo_deis: 100002, nombre: 'SAPU Lorenzo Arenas', tipo: 'SAPU', comuna: 'Concepción' }
+const PENCO = { codigo_deis: 100003, nombre: 'SAR Penco', tipo: 'SAR', comuna: 'Penco' }
 const ALERTA = {
   id: 1, centro: CHIGUAYANTE, fecha_emision: '2025-07-07T09:00:00Z', nivel: 'alerta',
   pronostico: {
@@ -28,6 +29,7 @@ const ALERTA = {
 function abrir(
   consultar: (config?: AxiosRequestConfig) => Promise<unknown> = async () => [ALERTA],
   rol: Rol | null = 'Jefatura',
+  visibles = [CHIGUAYANTE],
 ) {
   const peticiones = vi.spyOn(clienteApi, 'get').mockImplementation(async (url: string, config) => {
     if (url === 'auth/yo') {
@@ -35,7 +37,7 @@ function abrir(
       return { data: { usuario: { id: 1, nombre: `${rol} Demo`, rol } } }
     }
     if (url === 'centros/estado') {
-      return { data: [{ centro: CHIGUAYANTE, pronostico: null, mp25: {}, ultimas_semanas: [] }] }
+      return { data: visibles.map((centro) => ({ centro, pronostico: null, mp25: {}, ultimas_semanas: [] })) }
     }
     if (url === 'alertas/historial') return { data: await consultar(config) }
     return { data: { mp25_niveles: [], comunas: [] } }
@@ -130,7 +132,7 @@ describe('RF-10 · Historial de alertas', () => {
   it('RF-10 envía los cuatro filtros a la API, limita el selector a los centros visibles y permite limpiar', async () => {
     const usuario = userEvent.setup()
     const consultar = vi.fn(async (config?: AxiosRequestConfig) => config?.params?.nivel ? [] : [ALERTA])
-    abrir(consultar)
+    abrir(consultar, 'Jefatura', [CHIGUAYANTE, PENCO])
     await screen.findByRole('table', { name: 'Historial de alertas emitidas' })
     const centro = screen.getByLabelText('Centro')
     await within(centro).findByRole('option', { name: CHIGUAYANTE.nombre })
@@ -150,6 +152,14 @@ describe('RF-10 · Historial de alertas', () => {
     expect(await screen.findByRole('table', { name: 'Historial de alertas emitidas' })).toBeInTheDocument()
     expect(consultar).toHaveBeenLastCalledWith(expect.objectContaining({ params: {} }))
     expect(centro).toHaveValue('')
+  })
+
+  it('RF-10 con un solo centro visible (RF-9) lo deja fijo, sin la opción de todos los centros', async () => {
+    abrir()
+    const centro = await screen.findByLabelText('Centro')
+    await waitFor(() => expect(centro).toHaveValue(String(CHIGUAYANTE.codigo_deis)))
+    expect(centro).toBeDisabled()
+    expect(within(centro).getAllByRole('option').map((o) => o.textContent)).toEqual([CHIGUAYANTE.nombre])
   })
 
   it('RF-10 avisa si el rango está invertido sin enviarlo a la API', async () => {
