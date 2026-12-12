@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pyarrow.parquet as pq
 from sqlalchemy import func, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
@@ -27,7 +28,7 @@ from sart.db.modelos import (
     Zona,
 )
 from sart.dominio.catalogo import estacion_de_comuna, normalizar, tipo_centro
-from sart.dominio.ingesta_deis import CLAVE, codigo_deis, normalizar_consultas
+from sart.dominio.ingesta_deis import CLAVE, COLUMNAS_ORIGEN, codigo_deis, normalizar_consultas
 from sart.dominio.mediciones import valor_sinca
 from sart.dominio.valores import (
     UNIDAD_POR_TIPO,
@@ -207,7 +208,8 @@ def cargar_consultas(
     if not catalogo:
         raise ValueError("No hay centros en el catálogo: primero cargue el catálogo de establecimientos.")
 
-    datos = pd.read_parquet(ruta_urgencias)
+    columnas = [c for c in pq.read_schema(ruta_urgencias).names if c in COLUMNAS_ORIGEN]
+    datos = pd.read_parquet(ruta_urgencias, columns=columnas)
     real = "EstablecimientoCodigo" in datos
     centros = {
         (c.codigo_deis if real else c.codigo_antiguo): c.id

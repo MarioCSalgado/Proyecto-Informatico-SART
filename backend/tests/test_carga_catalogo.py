@@ -221,6 +221,26 @@ def test_rf1_real_excluye_totales_y_conserva_covid_como_senal(sesion, tmp_path):
     assert sum(resumen.causas_omitidas.values()) == 3
 
 
+def test_rf1_real_lee_solo_las_columnas_que_usa(sesion, tmp_path, monkeypatch):
+    """RNF-P-2: el parquet del DEIS trae 25 columnas (glosas, coordenadas…); leerlas todas pasaba los 2 GB del
+    planificador. Solo se leen las de la normalización y la carga no cambia."""
+    cargar_catalogo(sesion, ESTABLECIMIENTOS)
+    leidas = []
+    original = pd.read_parquet
+
+    def espiar(ruta, columns=None, **opciones):
+        leidas.append(columns)
+        return original(ruta, columns=columns, **opciones)
+
+    monkeypatch.setattr("sart.tareas.carga.pd.read_parquet", espiar)
+    resumen = _cargar_real(
+        sesion, tmp_path, [{**_real(), "Latitud": -36.8, "ComunaGlosa": "Chiguayante"}]
+    )
+    assert resumen.filas == 5
+    assert leidas and "Latitud" not in leidas[0] and "ComunaGlosa" not in leidas[0]
+    assert "EstablecimientoCodigo" in leidas[0]
+
+
 def test_rf1_real_sin_codigo_y_duplicados_no_inflan_conteos(sesion, tmp_path):
     cargar_catalogo(sesion, ESTABLECIMIENTOS)
     fila = _real()
