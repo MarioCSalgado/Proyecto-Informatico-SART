@@ -1,0 +1,6 @@
+# SART · HTTPS delante de la web (RNF-S-3). Caddy pide y renueva solo el certificado de Let's Encrypt y
+# redirige http → https. instalar_vm.sh lo copia a /etc/caddy/Caddyfile con el dominio que se le indique.
+sart.chilecentral.cloudapp.azure.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

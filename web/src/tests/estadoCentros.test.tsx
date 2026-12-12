@@ -33,7 +33,15 @@ vi.mock('react-leaflet', async () => {
       )
     },
     Popup: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
-    useMap: () => ({ fitBounds: vi.fn(), setView: vi.fn() }),
+    useMap: () => ({
+      fitBounds: vi.fn(), setView: vi.fn(), getZoom: () => 12,
+      // 1° = 100 000 px: los centros de prueba quedan a 100 px uno de otro, salvo los que comparten lugar
+      project: ([lat, lng]: [number, number]) => ({
+        distanceTo: (otro: { lat: number; lng: number }) => Math.hypot(lat - otro.lat, lng - otro.lng) * 100000,
+        lat, lng,
+      }),
+    }),
+    useMapEvents: () => null,
   }
 })
 
@@ -235,6 +243,32 @@ describe('Red de centros con datos (RF-7)', () => {
     }
     await userEvent.click(within(marcadores[0]!).getByRole('button', { name: 'Abrir detalles' }))
     expect(within(marcadores[0]!).getByText('Estación asignada: Kingston College')).toBeInTheDocument()
+    // RF-7 paso 3 desde el mapa: el punto lleva al detalle del centro, igual que la tabla
+    expect(within(marcadores[0]!).getByRole('link', { name: 'Ver detalle del centro' }))
+      .toHaveAttribute('href', '/red/200000')
+  })
+
+  it('RF-7: si los puntos se tapan, la ficha lista todos los centros de ese lugar con su enlace', async () => {
+    const lota = centro(200010, 'Hospital de Lota', 'Lota', 'normal', 300)
+    const sarLota = centro(200011, 'SAR Lota', 'Lota', 'alerta', 500)
+    const encima = { ...sarLota, centro: { ...sarLota.centro, latitud: lota.centro.latitud, longitud: lota.centro.longitud } }
+    const aparte = centro(200050, 'SAR Penco', 'Penco', 'normal', 200)
+    abrir('/red', 'Subdirector', [lota, encima, aparte])
+
+    const mapa = await screen.findByRole('region', { name: 'Mapa de centros' })
+    const [primero, , tercero] = await within(mapa).findAllByTestId('marcador-centro')
+    await userEvent.click(within(primero!).getByRole('button', { name: 'Abrir detalles' }))
+    expect(within(primero!).getByText('2 centros en este lugar')).toBeInTheDocument()
+    expect(within(primero!).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Hospital de Lota', '/red/200010'],
+      ['SAR Lota', '/red/200011'],
+    ])
+    // RNF-U-1: el nivel de cada uno va en texto
+    expect(within(primero!).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['Hospital de Lota · Normal', 'SAR Lota · Alerta'])
+
+    await userEvent.click(within(tercero!).getByRole('button', { name: 'Abrir detalles' }))
+    expect(within(tercero!).getByRole('link', { name: 'Ver detalle del centro' })).toHaveAttribute('href', '/red/200050')
   })
 
   it('avisa si los centros recibidos no tienen coordenadas válidas', async () => {

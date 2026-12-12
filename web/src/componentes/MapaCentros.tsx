@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { divIcon } from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { Link } from 'react-router'
 import type { EstadoCentro, NivelAlerta } from '../tipos/index.ts'
 import 'leaflet/dist/leaflet.css'
 
@@ -15,6 +16,9 @@ const NIVELES: Record<NivelAlerta, { etiqueta: string; simbolo: string }> = {
 }
 
 const SIN_NIVEL = { etiqueta: 'Sin nivel', simbolo: '?' }
+
+// Diámetro del punto en píxeles: dos centros más cerca que esto se tapan al zoom actual
+const SOLAPE_PX = 22
 
 const ICONOS = Object.fromEntries(
   (['normal', 'atencion', 'alerta', 'sin-nivel'] as const).map((clave) => [
@@ -54,9 +58,65 @@ function AjustarVista({ posiciones }: { posiciones: Posicion[] }) {
   return null
 }
 
-function esPosicionValida(estado: EstadoCentro): estado is EstadoCentro & {
+type CentroConPosicion = EstadoCentro & {
   centro: EstadoCentro['centro'] & { latitud: number; longitud: number }
-} {
+}
+
+// Donde los puntos se tapan (Concepción), un clic no sabe a cuál apunta: la ficha lista todos los de ese lugar.
+function Marcadores({ centros }: { centros: CentroConPosicion[] }) {
+  const mapa = useMap()
+  const [zoom, setZoom] = useState(() => mapa.getZoom())
+  useMapEvents({ zoomend: () => setZoom(mapa.getZoom()) })
+  const vecinos = useMemo(() => {
+    const puntos = centros.map(({ centro }) => mapa.project([centro.latitud, centro.longitud], zoom))
+    return puntos.map((punto) => centros.filter((_, j) => punto.distanceTo(puntos[j]!) < SOLAPE_PX))
+  }, [centros, mapa, zoom])
+
+  return centros.map((estado, i) => {
+    const nivel = estado.pronostico?.nivel
+    const estilo = nivel ? NIVELES[nivel] : SIN_NIVEL
+    const juntos = vecinos[i]!
+
+    return (
+      <Marker
+        key={estado.centro.codigo_deis}
+        position={[estado.centro.latitud, estado.centro.longitud]}
+        icon={ICONOS[nivel ?? 'sin-nivel']!}
+        // donde los puntos se juntan (Concepción), la Alerta y la Atención quedan encima de los Normal
+        zIndexOffset={nivel === 'alerta' ? 2000 : nivel === 'atencion' ? 1000 : 0}
+        title={`${estado.centro.nombre}: ${estilo.etiqueta}`}
+      >
+        <Popup>
+          {juntos.length > 1 ? (
+            <>
+              <strong>{juntos.length} centros en este lugar</strong>
+              <ul className="mapa-centros__grupo">
+                {juntos.map(({ centro, pronostico }) => (
+                  <li key={centro.codigo_deis}>
+                    <Link to={`/red/${centro.codigo_deis}`}>{centro.nombre}</Link>
+                    {' · '}{(pronostico?.nivel ? NIVELES[pronostico.nivel] : SIN_NIVEL).etiqueta}
+                  </li>
+                ))}
+              </ul>
+              <p>Acerca el mapa para separarlos.</p>
+            </>
+          ) : (
+            <>
+              <strong>{estado.centro.nombre}</strong>
+              <p>{estado.centro.comuna} · {estado.centro.tipo}</p>
+              <p>Nivel: {estilo.etiqueta}</p>
+              <p>Estación asignada: {estado.centro.estacion_asignada}</p>
+              {/* RF-7 paso 3: el mapa solo se ve en /red (administrador y subdirector), igual que el detalle */}
+              <Link to={`/red/${estado.centro.codigo_deis}`}>Ver detalle del centro</Link>
+            </>
+          )}
+        </Popup>
+      </Marker>
+    )
+  })
+}
+
+function esPosicionValida(estado: EstadoCentro): estado is CentroConPosicion {
   const { latitud, longitud } = estado.centro
   return latitud !== null && longitud !== null &&
     Number.isFinite(latitud) && Number.isFinite(longitud) &&
@@ -97,29 +157,7 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <AjustarVista posiciones={posiciones} />
-          {centrosConPosicion.map((estado) => {
-            const nivel = estado.pronostico?.nivel
-            const estilo = nivel ? NIVELES[nivel] : SIN_NIVEL
-            const posicion: Posicion = [estado.centro.latitud, estado.centro.longitud]
-
-            return (
-              <Marker
-                key={estado.centro.codigo_deis}
-                position={posicion}
-                icon={ICONOS[nivel ?? 'sin-nivel']!}
-                // donde los puntos se juntan (Concepción), la Alerta y la Atención quedan encima de los Normal
-                zIndexOffset={nivel === 'alerta' ? 2000 : nivel === 'atencion' ? 1000 : 0}
-                title={`${estado.centro.nombre}: ${estilo.etiqueta}`}
-              >
-                <Popup>
-                  <strong>{estado.centro.nombre}</strong>
-                  <p>{estado.centro.comuna} · {estado.centro.tipo}</p>
-                  <p>Nivel: {estilo.etiqueta}</p>
-                  <p>Estación asignada: {estado.centro.estacion_asignada}</p>
-                </Popup>
-              </Marker>
-            )
-          })}
+          <Marcadores centros={centrosConPosicion} />
         </MapContainer>
       </div>
       {centrosConPosicion.length < centros.length && (
@@ -145,8 +183,8 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
       </ul>
       <p className="nota">
         {/* instrucción según el dispositivo: con cursor o táctil (App.scss, «hover») */}
-        <span className="solo-cursor">Pasa el cursor sobre un punto para ver el centro; haz clic para ver su nivel y su estación asignada. </span>
-        <span className="solo-tactil">Toca un punto para ver el centro, su nivel y su estación asignada. </span>
+        <span className="solo-cursor">Pasa el cursor sobre un punto para ver el centro; haz clic para ver su nivel, su estación asignada y el enlace a su detalle. </span>
+        <span className="solo-tactil">Toca un punto para ver el centro, su nivel, su estación asignada y el enlace a su detalle. </span>
         Mapa base: OpenStreetMap.
       </p>
     </div>

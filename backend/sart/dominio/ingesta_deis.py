@@ -18,6 +18,13 @@ EDADES_REALES = dict(
     )
 )
 CLAVE = ["centro_id", "anio", "semana", "causa", "grupo_edad"]
+# Columnas del archivo que usa normalizar_consultas (perfiles real y sintético). La carga lee solo estas: el
+# parquet del DEIS trae 25 columnas y leerlas todas pasaba los 2 GB del planificador (RNF-P-2).
+COLUMNAS_ORIGEN = frozenset(
+    {"EstablecimientoCodigo", "IdEstablecimiento", "Anio", "SemanaEstadistica", "Causa", "NumTotal", "Total"}
+    | set(EDADES_REALES)
+    | set(GRUPOS_EDAD_DEIS)
+)
 
 
 def codigo_deis(valor) -> int | None:

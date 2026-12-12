@@ -1,5 +1,23 @@
 # Avance del código
 
+## RNF-P-1 / RNF-S-3 · Despliegue en Azure, ingesta con menos memoria y ajustes de RF-7/RF-10 (12/12/2026)
+
+Rama `feat/despliegue-azure`.
+
+- **Despliegue (`despliegue/`):** `instalar_vm.sh` instala Docker y Caddy en una VM Ubuntu 24.04, clona `main` en
+  `/opt/sart`, genera el `.env` de producción y levanta todo; `Caddyfile` da HTTPS en
+  https://sart.chilecentral.cloudapp.azure.com; `actualizar.sh` (cron cada 5 min) reconstruye solo si `main`
+  cambió y, si la construcción falla, reintenta sin dejar de servir. Datos reales cargados a mano la primera vez.
+  SINCA responde 403 desde Azure (pendientes #73).
+- **Ingesta (RNF-P-2):** `cargar_consultas` leía las 25 columnas del parquet del DEIS (3,8 M filas, 1,6 GB en
+  memoria) y el planificador, con 2 GB, se quedaba sin memoria. Ahora lee solo las 10 que usa la normalización
+  (362 MB); misma carga (prueba `test_rf1_real_lee_solo_las_columnas_que_usa` y regresión con el archivo real).
+- **RF-7 paso 3 desde el mapa:** la ficha de cada punto trae «Ver detalle del centro» (`/red/<código>`, solo
+  administrador y subdirector, como la red). Donde los puntos se tapan al zoom actual (menos de 22 px, p. ej.
+  Concepción), el clic abre una ficha con todos los centros de ese lugar, su nivel y su enlace.
+- **RF-10 / RF-9:** en Historial de alertas, una cuenta con un solo centro visible lo ve fijo, sin «Todos los
+  centros visibles» (la API ya filtraba).
+
 ## RNF-U-1 / RNF-U-2 · Interfaz en celular y pantallas intermedias (10/12/2026)
 
 Rama `fix/interfaz-movil`. Correcciones revisadas en el navegador a 320, 375, 425, 768, 1024 y 1440 px, sin

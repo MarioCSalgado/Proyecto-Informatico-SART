@@ -432,6 +432,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   /* clip-path pinta el triángulo encima del texto: el «!» necesita su propia capa */
   > span { grid-area: 1 / 1; padding-top: 6px; position: relative; }
 }
+/* ficha con varios centros en el mismo lugar: con muchos, la lista se desplaza en vez de tapar el mapa */
+.mapa-centros__grupo { margin: 6px 0 0; padding-left: 1.1em; max-height: 12rem; overflow-y: auto; li { margin: 4px 0; } }
 .mapa-centros__leyenda {
   display: flex; flex-wrap: wrap; gap: 10px 20px; list-style: none; margin: 16px 0 0; padding: 0;
   li { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }

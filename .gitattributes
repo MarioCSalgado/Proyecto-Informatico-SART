@@ -1,2 +1,4 @@
 # El .bat necesita CRLF: con LF, cmd.exe se confunde con las etiquetas y los goto
 *.bat text eol=crlf
+# Los scripts de despliegue corren en Linux: con CRLF, bash falla («$'\r': command not found»)
+*.sh text eol=lf
