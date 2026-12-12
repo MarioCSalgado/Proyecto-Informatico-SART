@@ -138,6 +138,11 @@ def estado_de_centros(
     zona = ZoneInfo(parametros["zona_horaria"])
 
     pronosticos = _pronosticos_vigentes(sesion, ids)
+    if len(centros) > 1 and pronosticos:
+        # RF-7 paso 2: en la red, un centro que dejó de informar no muestra como actual el nivel de una semana
+        # pasada; su detalle (un solo centro) lo sigue mostrando, marcado como desactualizado (RF-3 E2)
+        semana_red = max((p.anio, p.semana) for p in pronosticos.values())
+        pronosticos = {c: p for c, p in pronosticos.items() if (p.anio, p.semana) == semana_red}
     corte_general = _ultima_semana_completa(sesion)
     cortes = [p.fecha_corte for p in pronosticos.values()] + ([corte_general] if corte_general else [])
     historia: dict[int, dict[date, float]] = {}
