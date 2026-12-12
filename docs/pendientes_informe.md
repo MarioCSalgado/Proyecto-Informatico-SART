@@ -257,3 +257,9 @@ implementó en la rama `feat/suspension-cuentas` y se validó el 06/12 (`docs/pr
 | # | Sección| Qué hace el código | Qué falta en el informe |
 |---|---|---|---|
 | 71 | §2 (restricciones de diseño, stack de la web) | **La web ya no usa react-hook-form.** Ningún formulario lo importaba: los formularios de la administración validan con zod directamente. Se quitaron `react-hook-form` y `@hookform/resolvers` de `web/package.json`; `zod` sigue. | Si el informe nombra react-hook-form en el stack de la web, cambiarlo por «zod para validar formularios». |
+
+## Avisos al administrador con Healthchecks.io (12/12)
+
+| # | Sección | Qué hace el código | Qué falta en el informe |
+|---|---|---|---|
+| 72 | §3.2 RF-1 E1, §4 RNF-M-3, §9 (despliegue) | **El aviso al administrador de RF-1 E1 pasa por Healthchecks.io.** Antes, el aviso tras `ingesta.avisar_tras_fallas_seguidas` fallas seguidas solo quedaba en el log de la ingesta (`AVISO: …`) y nadie recibía un correo; en Azure, además, el correo va a Mailpit. Con `HC_PING_URL` (`https://hc-ping.com/<ping key>`) en el `.env`, el planificador avisa a Healthchecks el inicio y el código de salida de cada tarea (revisión `sart-<tarea>`, creada sola la primera vez). Healthchecks manda el correo a la cuenta del administrador cuando una tarea termina con un código distinto de 0 (la ingesta devuelve 1 si alguna fuente falló) o no llega a su hora. Como el seguimiento corre cada hora, también avisa si se cae el servidor, la base o el planificador. Solo viajan el nombre de la tarea y el código, sin cifras ni datos personales (RNF-S-5). Sin `HC_PING_URL` no cambia nada. Si Healthchecks no responde, queda en el log y las corridas siguen (`sart/planificador.py`, TC-13). | RF-1 E1: «avisa al administrador por correo mediante un servicio de monitoreo (Healthchecks.io)». §9: servicio externo gratuito, qué datos recibe y que el correo del administrador se configura en Healthchecks, no en SART. |

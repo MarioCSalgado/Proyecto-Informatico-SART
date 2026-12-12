@@ -707,6 +707,21 @@ operativo acordado, sin afirmar que los datos o correos están disponibles mient
 6. **Escalar:** si se detiene repetidamente, existen procesos duplicados, no puede determinar qué quedó
    confirmado o necesita una política de recuperación no implementada. No mate procesos ni elimine registros a ciegas.
 
+**Aviso por correo con Healthchecks.io (RF-1 E1, pendientes #72).** Con `HC_PING_URL` en el `.env`, el
+planificador avisa a Healthchecks el inicio y el código de salida de cada tarea, y Healthchecks escribe al
+administrador si una falla o no llega a su hora. Para activarlo, una vez:
+
+1. Crear una cuenta gratuita en healthchecks.io con el correo del administrador y un proyecto «SART».
+2. En *Settings*, crear la *Ping key* y poner `HC_PING_URL=https://hc-ping.com/<ping key>` en el `.env` del
+   servidor; luego `docker compose up -d planificador`.
+3. Las revisiones `sart-<tarea>` aparecen solas tras su primera corrida (la de `sart-seguimiento`, dentro de la
+   hora). En cada una, ajustar *Schedule* con zona `America/Santiago`: `sart-seguimiento` cada 1 h;
+   `sart-respaldo`, `sart-ingesta` y `sart-alerta_ambiental` cada 1 día; `sart-pronostico` y `sart-boletin` cada
+   7 días; *Grace* de 1 h para todas. Sin este ajuste, las semanales quedarían «caídas» al segundo día.
+
+El correo de Healthchecks dice qué tarea falló, no por qué: el motivo está en los logs (sección 10) y en las
+corridas (sección 12). Solo llegan el nombre de la tarea y el código, sin datos (RNF-S-5).
+
 ### 17.7. Recálculo anual de umbrales fallido o pendiente
 
 1. **Detectar:** consulte el [estado y la auditoría anual](#14-consultar-el-ciclo-anual-de-umbrales),

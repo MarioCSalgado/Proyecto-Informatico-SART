@@ -54,6 +54,9 @@ class Configuracion(BaseSettings):
     # Destinatario de los avisos de fallos de respaldo.
     respaldo_alerta_email: str | None = None
 
+    # Healthchecks.io (https://hc-ping.com/<ping key>): correo al administrador si una tarea falla o no corre.
+    hc_ping_url: str | None = None
+
 
 def codigo_mfa_desarrollo(configuracion: Configuracion) -> str | None:
     """El código MFA fijo de desarrollo, o ``None`` si no rige (RNF-S-1, pendientes #49).

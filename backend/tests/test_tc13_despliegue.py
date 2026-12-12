@@ -127,7 +127,7 @@ def test_tc13_si_una_tarea_falla_las_siguientes_corren_igual(horarios, capsys):
         return 1 if tarea.nombre == "ingesta" else 0
 
     lunes = datetime(2026, 11, 16, 4, 0, tzinfo=SANTIAGO).astimezone(UTC)
-    resultado = planificador.una_vuelta(lunes, lunes + timedelta(hours=4), ejecutor)
+    resultado = planificador.una_vuelta(lunes, lunes + timedelta(hours=4), ejecutor, lambda *_: None)
 
     assert [n for n, _ in resultado if n != "seguimiento"] == [
         "respaldo",
@@ -138,6 +138,41 @@ def test_tc13_si_una_tarea_falla_las_siguientes_corren_igual(horarios, capsys):
     ]
     assert ("ingesta", 1) in resultado
     assert "ingesta: falló con código 1" in capsys.readouterr().out
+
+
+def test_tc13_rf1_e1_cada_tarea_avisa_a_healthchecks_su_inicio_y_codigo(horarios):
+    """RF-1 E1 / RNF-M-3: Healthchecks.io recibe el inicio y el código de salida de cada tarea; si una falla o
+    no llega a su hora, manda el correo al administrador. Solo viaja el nombre y el código (RNF-S-5)."""
+    avisos = []
+    lunes = datetime(2026, 11, 16, 4, 29, tzinfo=SANTIAGO).astimezone(UTC)
+    planificador.una_vuelta(
+        lunes,
+        lunes + timedelta(minutes=1),
+        lambda tarea: 1,
+        avisar=lambda nombre, estado: avisos.append((nombre, estado)),
+    )
+    assert avisos == [("respaldo", "start"), ("respaldo", "1")]
+
+
+def test_tc13_sin_hc_ping_url_no_se_avisa_y_una_caida_de_healthchecks_no_detiene_nada(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(planificador.urllib.request, "urlopen", lambda *a, **k: llamadas.append(a))
+    monkeypatch.setattr(planificador, "obtener_configuracion", lambda: type("C", (), {"hc_ping_url": None})())
+    planificador.avisar_healthchecks("ingesta", "0")
+    assert llamadas == []
+
+    def caido(url, timeout):
+        llamadas.append(url)
+        raise OSError("sin red")
+
+    monkeypatch.setattr(planificador.urllib.request, "urlopen", caido)
+    monkeypatch.setattr(
+        planificador,
+        "obtener_configuracion",
+        lambda: type("C", (), {"hc_ping_url": "https://hc-ping.com/llave/"})(),
+    )
+    planificador.avisar_healthchecks("alerta_ambiental", "start")  # no lanza
+    assert llamadas == ["https://hc-ping.com/llave/sart-alerta_ambiental/start?create=1"]
 
 
 def test_tc13_mostrar_lista_las_proximas_24_horas():
