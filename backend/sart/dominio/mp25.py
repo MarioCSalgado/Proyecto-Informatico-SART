@@ -8,6 +8,7 @@ límites son enteros porque el promedio de 24 h se compara redondeado (pendiente
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from typing import Any
 
 
@@ -53,3 +54,31 @@ def clasificar_mp25(valor: float, umbrales: dict[str, Any]) -> NivelMp25:
     if valor < umbrales["emergencia_desde"]:
         return preemergencia
     return emergencia
+
+
+def mp25_desde_aqi(aqi: float, tramos: list[list[float]]) -> float:
+    """Promedio de 24 h en µg/m³ a partir del AQI de la EPA que publica WAQI (RF-4, pendientes #74).
+
+    Invierte la tabla por tramos ``[c_bajo, c_alto, i_bajo, i_alto]`` de ``descarga.waqi.tramos_aqi``. WAQI
+    publica el AQI del promedio móvil de 24 h con la tabla anterior a 2024; validado contra SINCA
+    (± 0,5 µg/m³).
+    """
+    if aqi < 0:
+        raise ValueError(f"AQI fuera de la tabla: {aqi}")
+    for c_bajo, c_alto, i_bajo, i_alto in tramos:
+        if aqi <= i_alto:
+            return round(c_bajo + (max(aqi, i_bajo) - i_bajo) * (c_alto - c_bajo) / (i_alto - i_bajo), 1)
+    raise ValueError(f"AQI fuera de la tabla: {aqi}")
+
+
+def dia_de_lectura_24h(momento: datetime, tolerancia_horas: int) -> date | None:
+    """El día cuyo promedio de 24 h es la lectura de ``momento`` (hora local), o ``None`` si no lo es.
+
+    Una lectura que cierra a menos de ``tolerancia_horas`` de la medianoche cubre ese día casi entero.
+    """
+    medianoche = momento.replace(hour=0, minute=0, second=0, microsecond=0)
+    if momento.hour >= 12:
+        medianoche += timedelta(days=1)
+    if abs(momento - medianoche) > timedelta(hours=tolerancia_horas):
+        return None
+    return (medianoche - timedelta(days=1)).date()

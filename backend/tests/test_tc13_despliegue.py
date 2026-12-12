@@ -70,6 +70,9 @@ def horarios():
     return cargar_parametros()["horarios"]
 
 
+PERIODICAS = {"seguimiento", "mp25_waqi"}
+
+
 def _locales(desde: datetime, hasta: datetime, horarios) -> list[tuple[str, str]]:
     debidas = tareas_debidas(desde, hasta, horarios, "America/Santiago")
     return [(m.astimezone(SANTIAGO).strftime("%H:%M"), t.nombre) for m, t in debidas]
@@ -77,7 +80,7 @@ def _locales(desde: datetime, hasta: datetime, horarios) -> list[tuple[str, str]
 
 def test_tc13_el_lunes_corren_todas_en_orden(horarios):
     lunes = datetime(2026, 11, 16, 0, 0, tzinfo=SANTIAGO)
-    tareas = [t for t in _locales(lunes, lunes + timedelta(days=1), horarios) if t[1] != "seguimiento"]
+    tareas = [t for t in _locales(lunes, lunes + timedelta(days=1), horarios) if t[1] not in PERIODICAS]
 
     assert tareas == [
         ("04:30", "respaldo"),
@@ -91,7 +94,7 @@ def test_tc13_el_lunes_corren_todas_en_orden(horarios):
 def test_tc13_el_martes_no_hay_pronostico_ni_boletin(horarios):
     martes = datetime(2026, 11, 17, 0, 0, tzinfo=SANTIAGO)
     nombres = {n for _, n in _locales(martes, martes + timedelta(days=1), horarios)}
-    assert nombres == {"respaldo", "ingesta", "alerta_ambiental", "seguimiento"}
+    assert nombres == {"respaldo", "ingesta", "alerta_ambiental", "seguimiento", "mp25_waqi"}
 
 
 def test_tc13_el_seguimiento_de_rb2_corre_cada_hora(horarios):
@@ -101,11 +104,21 @@ def test_tc13_el_seguimiento_de_rb2_corre_cada_hora(horarios):
     assert seguimientos[:2] == ["01:00", "02:00"]
 
 
+def test_tc13_el_mp25_via_waqi_se_lee_cada_media_hora(horarios):
+    """Pendientes #74: dos oportunidades por hora de tomar la lectura que cierra cerca de medianoche."""
+    lunes = datetime(2026, 11, 16, 0, 0, tzinfo=SANTIAGO)
+    lecturas = [h for h, n in _locales(lunes, lunes + timedelta(days=1), horarios) if n == "mp25_waqi"]
+    assert len(lecturas) == 48 and lecturas[:3] == ["00:30", "01:00", "01:30"]
+    with pytest.raises(ErrorHorarios):
+        tareas_programadas({**horarios, "mp25_waqi_cada_minutos": 120})
+
+
 def test_tc13_cada_minuto_corre_solo_lo_de_ese_minuto(horarios):
     lunes_0600 = datetime(2026, 11, 16, 6, 0, tzinfo=SANTIAGO)
     assert _locales(lunes_0600 - timedelta(minutes=1), lunes_0600, horarios) == [
         ("06:00", "pronostico"),
         ("06:00", "seguimiento"),
+        ("06:00", "mp25_waqi"),
     ]
     assert _locales(lunes_0600, lunes_0600 + timedelta(minutes=1), horarios) == []
 
@@ -129,7 +142,7 @@ def test_tc13_si_una_tarea_falla_las_siguientes_corren_igual(horarios, capsys):
     lunes = datetime(2026, 11, 16, 4, 0, tzinfo=SANTIAGO).astimezone(UTC)
     resultado = planificador.una_vuelta(lunes, lunes + timedelta(hours=4), ejecutor, lambda *_: None)
 
-    assert [n for n, _ in resultado if n != "seguimiento"] == [
+    assert [n for n, _ in resultado if n not in PERIODICAS] == [
         "respaldo",
         "ingesta",
         "pronostico",
@@ -151,7 +164,7 @@ def test_tc13_rf1_e1_cada_tarea_avisa_a_healthchecks_su_inicio_y_codigo(horarios
         lambda tarea: 1,
         avisar=lambda nombre, estado: avisos.append((nombre, estado)),
     )
-    assert avisos == [("respaldo", "start"), ("respaldo", "1")]
+    assert avisos == [("respaldo", "start"), ("respaldo", "1"), ("mp25_waqi", "start"), ("mp25_waqi", "1")]
 
 
 def test_tc13_sin_hc_ping_url_no_se_avisa_y_una_caida_de_healthchecks_no_detiene_nada(monkeypatch):

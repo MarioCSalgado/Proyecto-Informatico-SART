@@ -1,5 +1,13 @@
 # Avance del código
 
+## RF-1 / RF-4 · MP2,5 de SINCA vía WAQI cuando SINCA bloquea la nube (12/12/2026)
+
+Rama `feat/mp25-waqi`. SINCA responde 403 a cualquier IP de servidor (Azure, GitHub Actions y ~40 servidores
+probados), así que desde Azure no llegaba el MP2,5 de RF-4. La API del World Air Quality Index Project republica las
+mismas mediciones de las 6 estaciones; la tarea `mp25_waqi` del planificador (cada 30 min) guarda el promedio del día
+(lectura de medianoche, AQI → µg/m³, validado contra SINCA en ± 0,5 µg/m³) sin pisar datos de SINCA. Necesita
+`WAQI_TOKEN`. Cita a WAQI en el pie y en la escala de MP2,5. Detalle y condiciones: pendientes #74.
+
 ## RNF-P-1 / RNF-S-3 · Despliegue en Azure, ingesta con menos memoria y ajustes de RF-7/RF-10 (12/12/2026)
 
 Rama `feat/despliegue-azure`.
