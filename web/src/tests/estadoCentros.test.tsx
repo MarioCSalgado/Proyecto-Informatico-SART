@@ -235,6 +235,9 @@ describe('Red de centros con datos (RF-7)', () => {
     }
     await userEvent.click(within(marcadores[0]!).getByRole('button', { name: 'Abrir detalles' }))
     expect(within(marcadores[0]!).getByText('Estación asignada: Kingston College')).toBeInTheDocument()
+    // RF-7 paso 3 desde el mapa: el punto lleva al detalle del centro, igual que la tabla
+    expect(within(marcadores[0]!).getByRole('link', { name: 'Ver detalle del centro' }))
+      .toHaveAttribute('href', '/red/200000')
   })
 
   it('avisa si los centros recibidos no tienen coordenadas válidas', async () => {

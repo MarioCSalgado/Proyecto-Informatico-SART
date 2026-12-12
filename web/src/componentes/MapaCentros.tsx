@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { divIcon } from 'leaflet'
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { Link } from 'react-router'
 import type { EstadoCentro, NivelAlerta } from '../tipos/index.ts'
 import 'leaflet/dist/leaflet.css'
 
@@ -116,6 +117,8 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
                   <p>{estado.centro.comuna} · {estado.centro.tipo}</p>
                   <p>Nivel: {estilo.etiqueta}</p>
                   <p>Estación asignada: {estado.centro.estacion_asignada}</p>
+                  {/* RF-7 paso 3: el mapa solo se ve en /red (administrador y subdirector), igual que el detalle */}
+                  <Link to={`/red/${estado.centro.codigo_deis}`}>Ver detalle del centro</Link>
                 </Popup>
               </Marker>
             )
@@ -145,8 +148,8 @@ export function MapaCentros({ centros }: { centros: EstadoCentro[] }) {
       </ul>
       <p className="nota">
         {/* instrucción según el dispositivo: con cursor o táctil (App.scss, «hover») */}
-        <span className="solo-cursor">Pasa el cursor sobre un punto para ver el centro; haz clic para ver su nivel y su estación asignada. </span>
-        <span className="solo-tactil">Toca un punto para ver el centro, su nivel y su estación asignada. </span>
+        <span className="solo-cursor">Pasa el cursor sobre un punto para ver el centro; haz clic para ver su nivel, su estación asignada y el enlace a su detalle. </span>
+        <span className="solo-tactil">Toca un punto para ver el centro, su nivel, su estación asignada y el enlace a su detalle. </span>
         Mapa base: OpenStreetMap.
       </p>
     </div>
