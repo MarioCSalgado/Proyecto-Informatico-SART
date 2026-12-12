@@ -181,7 +181,7 @@ def cargar_catalogo(
 def _insertar_o_actualizar(
     sesion: Session, modelo, filas: list[dict], claves: list[str], actualizar: list[str]
 ):
-    """INSERT … ON CONFLICT DO UPDATE en PostgreSQL y en SQLite (las pruebas)."""
+    """INSERT … ON CONFLICT DO UPDATE (DO NOTHING sin ``actualizar``) en PostgreSQL y SQLite (pruebas)."""
     dialecto = sesion.get_bind().dialect.name
     modulo = {"postgresql": postgresql, "sqlite": sqlite}.get(dialecto)
     if modulo is None:
@@ -192,8 +192,12 @@ def _insertar_o_actualizar(
     for inicio in range(0, len(filas), filas_por_lote):
         lote = filas[inicio : inicio + filas_por_lote]
         orden = modulo.insert(modelo).values(lote)
-        orden = orden.on_conflict_do_update(
-            index_elements=claves, set_={c: getattr(orden.excluded, c) for c in actualizar}
+        orden = (
+            orden.on_conflict_do_update(
+                index_elements=claves, set_={c: getattr(orden.excluded, c) for c in actualizar}
+            )
+            if actualizar
+            else orden.on_conflict_do_nothing(index_elements=claves)  # conservar lo que ya estaba
         )
         sesion.execute(orden)
 

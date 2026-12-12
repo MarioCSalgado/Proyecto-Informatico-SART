@@ -5,7 +5,8 @@ Los horarios salen de ``horarios`` en ``config/parametros.yaml`` (RNF-M-4), en l
 
 - respaldo (``respaldo``), ingesta (``ingesta``) y alerta ambiental (``alerta_ambiental``): todos los días;
 - pronóstico (``pronostico``) y boletín (``boletin``, antes de ``boletin_limite``): el ``dia_semanal``;
-- seguimiento de RB-2: cada ``seguimiento_cada_minutos``.
+- seguimiento de RB-2: cada ``seguimiento_cada_minutos``;
+- MP2,5 vía WAQI (pendientes #74): cada ``mp25_waqi_cada_minutos``.
 
 ``tareas_debidas(desde, hasta)`` devuelve las que caen en el intervalo ``(desde, hasta]``, en orden. Si el
 planificador estuvo detenido, no se ponen al día las corridas perdidas: el intervalo lo fija quien llama.
@@ -62,6 +63,9 @@ def tareas_programadas(horarios: dict[str, Any]) -> list[Tarea]:
     cada = int(horarios["seguimiento_cada_minutos"])
     if not 1 <= cada <= 24 * 60:
         raise ErrorHorarios("horarios.seguimiento_cada_minutos debe estar entre 1 y 1440")
+    cada_waqi = int(horarios["mp25_waqi_cada_minutos"])
+    if not 1 <= cada_waqi <= 60:
+        raise ErrorHorarios("horarios.mp25_waqi_cada_minutos debe estar entre 1 y 60")
     return [
         Tarea("respaldo", ("sart.respaldo", "crear"), _hora(horarios["respaldo"], "respaldo")),
         Tarea("ingesta", ("sart.tareas.descarga",), ingesta),
@@ -73,6 +77,7 @@ def tareas_programadas(horarios: dict[str, Any]) -> list[Tarea]:
         ),
         Tarea("boletin", ("sart.tareas", "boletin"), boletin, solo_dia=dia),
         Tarea("seguimiento", ("sart.tareas", "seguimiento"), None, cada_minutos=cada),
+        Tarea("mp25_waqi", ("sart.tareas.waqi",), None, cada_minutos=cada_waqi),
     ]
 
 

@@ -89,7 +89,7 @@ export function EscalaMp25({ niveles, cargando, error, actual = null }: Props) {
           })}
         </ul>
       )}
-      <p className="nota">Fuente: SINCA. La escala del aire es independiente de la alerta de demanda.</p>
+      <p className="nota">Fuente: SINCA-MMA, también vía el World Air Quality Index Project cuando SINCA no responde. La escala del aire es independiente de la alerta de demanda.</p>
     </section>
   )
 }

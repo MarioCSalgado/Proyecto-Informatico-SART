@@ -12,6 +12,7 @@ horarios:                    # RF-1, RF-2, RF-4, RNF-D-3
   dia_semanal: lunes         # RB-4: el pronóstico y el boletín salen los lunes
   boletin: "07:30"           # lunes, después del pronóstico y antes de boletin_limite (supuesto, T11)
   seguimiento_cada_minutos: 60  # RB-2: cada cuánto se revisa el reenvío (24 h) y el escalamiento (48 h) (T11)
+  mp25_waqi_cada_minutos: 30  # MP2,5 vía WAQI (pendientes #74): dos lecturas por hora cerca de medianoche
 
 escenario:                   # §2.3
   comunas: [Concepción, Coronel, Chiguayante, Hualpén, Hualqui, Lota, Penco, San Pedro de la Paz, Talcahuano, Tomé]
@@ -197,6 +198,27 @@ descarga:
       "Hualqui": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/841/Cal/PM25//PM25.diario.diario.ic&from=161126&to=261115&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
       "JUNJI": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/804/Cal/PM25//PM25.diario.diario.ic&from=111229&to=260629&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
       "Punteras": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/854/Cal/PM25//PM25.diario.diario.ic&from=091006&to=260927&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
+  waqi:                      # pendientes #74: SINCA responde 403 a toda IP de nube (Azure, GitHub, etc.)
+    # Mismas mediciones de SINCA, republicadas por el World Air Quality Index Project (uso no comercial,
+    # citar WAQI y SINCA). Solo llena días que SINCA no trajo: nunca pisa un dato de SINCA. Token: WAQI_TOKEN.
+    url: "https://api.waqi.info/feed/@{id}/"
+    tolerancia_horas: 1      # la lectura de 23:00, 00:00 o 01:00 es el promedio de 24 h de ese día
+    estaciones:              # id de WAQI de cada estación SINCA del catálogo
+      "Kingston College": 10690
+      "Cerro Merquín": 10693
+      "Coronel Norte": 14736
+      "Hualqui": 10695
+      "JUNJI": 14746
+      "Punteras": 10691
+    # AQI de la EPA anterior a 2024 → µg/m³: [c_bajo, c_alto, i_bajo, i_alto]. Validado contra SINCA el 12/12/2026.
+    tramos_aqi:
+      - [0.0, 12.0, 0, 50]
+      - [12.1, 35.4, 51, 100]
+      - [35.5, 55.4, 101, 150]
+      - [55.5, 150.4, 151, 200]
+      - [150.5, 250.4, 201, 300]
+      - [250.5, 350.4, 301, 400]
+      - [350.5, 500.4, 401, 500]
   open_meteo:
     estacion_principal: "Open-Meteo Concepción"  # clima del panel y par de Kingston College en TC-12
     latitud: -36.83          # punto del clima (el de la estación principal)

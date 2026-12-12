@@ -199,7 +199,7 @@ def test_rf3_orden_del_planificador_y_uso_en_pronostico(
 
     desde = datetime(2026, 3, 2, 4, 0, tzinfo=ZoneInfo("America/Santiago"))
     planificador.una_vuelta(desde, desde + timedelta(hours=4), ejecutar)
-    assert [n for n in orden if n != "seguimiento"] == [
+    assert [n for n in orden if n not in {"seguimiento", "mp25_waqi"}] == [
         "respaldo",
         "ingesta",
         "pronostico",

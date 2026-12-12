@@ -57,6 +57,10 @@ class Configuracion(BaseSettings):
     # Healthchecks.io (https://hc-ping.com/<ping key>): correo al administrador si una tarea falla o no corre.
     hc_ping_url: str | None = None
 
+    # World Air Quality Index Project (aqicn.org/data-platform/token): MP2,5 de SINCA cuando SINCA bloquea la
+    # nube (pendientes #74). Sin él, la tarea mp25_waqi no consulta nada.
+    waqi_token: str | None = None
+
 
 def codigo_mfa_desarrollo(configuracion: Configuracion) -> str | None:
     """El código MFA fijo de desarrollo, o ``None`` si no rige (RNF-S-1, pendientes #49).
