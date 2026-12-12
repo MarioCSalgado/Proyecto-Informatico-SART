@@ -131,6 +131,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (min-width: 901px) {
   /* Corrida 4 px a la derecha (92/84 a 1536 px): a ojo se veía cargada a la izquierda junto a la barra de desplazamiento */
   .app__contenido:has(.pagina--ancha) { padding-left: 52px; padding-right: 44px; }
+  .pagina--ancha .cabecera-pagina { padding-left: 8px; }
 }
 
 .encabezado {
