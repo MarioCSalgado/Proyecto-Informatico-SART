@@ -8,6 +8,10 @@ mismas mediciones de las 6 estaciones; la tarea `mp25_waqi` del planificador (ca
 (lectura de medianoche, AQI → µg/m³, validado contra SINCA en ± 0,5 µg/m³) sin pisar datos de SINCA. Necesita
 `WAQI_TOKEN`. Cita a WAQI en el pie y en la escala de MP2,5. Detalle y condiciones: pendientes #74.
 
+Complemento (rama `feat/sinca-desde-pc`): `herramientas/sinca_desde_pc.py` corre a diario en un PC con conexión de
+hogar (Programador de tareas), baja 60 días de SINCA y los carga en el servidor por SSH
+(`python -m sart.tareas.sinca_desde_pc`). El dato oficial de SINCA reemplaza al de WAQI.
+
 ## RNF-P-1 / RNF-S-3 · Despliegue en Azure, ingesta con menos memoria y ajustes de RF-7/RF-10 (12/12/2026)
 
 Rama `feat/despliegue-azure`.

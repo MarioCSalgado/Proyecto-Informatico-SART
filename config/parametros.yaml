@@ -191,6 +191,7 @@ descarga:
     desde: "2009-08-12"
     retraso_dias: 2  # Margen inicial: reproduce el rango hasta 15/11 de la exportación que funcionó el 17/11.
     # El atraso real de publicación no está medido; este valor es configurable.
+    dias_desde_pc: 60  # pendientes #74: días que baja herramientas/sinca_desde_pc.py (SINCA bloquea la nube)
     estaciones:
       "Kingston College": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/827/Cal/PM25//PM25.diario.diario.ic&from=090812&to=261115&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
       "Cerro Merquín": "https://sinca.mma.gob.cl/cgi-bin/APUB-MMA/apub.tsindico2.cgi?outtype=xcl&macro=./RVIII/831/Cal/PM25//PM25.diario.diario.ic&from=091007&to=260905&path=/usr/airviro/data/CONAMA/&lang=esp&rsrc=&macropath="
