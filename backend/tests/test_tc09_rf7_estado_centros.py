@@ -253,3 +253,22 @@ def test_rf7_centro_sin_pronostico_igual_aparece(api, motor):
 
     assert estado["pronostico"] is None and estado["dotacion"] is None
     assert len(estado["ultimas_semanas"]) == 12  # la historia observada se muestra igual
+
+
+def test_rf7_en_la_red_un_centro_que_dejo_de_informar_no_muestra_un_nivel_viejo(api, motor):
+    """Un centro cuyo último pronóstico es de una semana anterior a la de la red (dejó de informar al DEIS)
+    aparece sin pronóstico en la red, en vez de mostrar como actual el nivel de esa semana. Su detalle sigue
+    mostrando ese pronóstico, marcado como desactualizado (RF-3 E2)."""
+    with Session(motor) as sesion:
+        centro = sesion.scalar(select(CentroSalud).where(CentroSalud.codigo_deis == PROPIO))
+        for p in sesion.scalars(select(Pronostico).where(Pronostico.centro_id == centro.id)).all():
+            p.semana -= 10
+        sesion.commit()
+    cliente = _como(api, motor, Rol.SUBDIRECTOR)
+
+    red = {e["centro"]["codigo_deis"]: e for e in cliente.get("/centros/estado").json()}
+    detalle = cliente.get(f"/centros/{PROPIO}/estado").json()
+
+    assert red[PROPIO]["pronostico"] is None and red[PROPIO]["dotacion"] is None
+    assert red[AJENO]["pronostico"]["semana"] == 40
+    assert detalle["pronostico"]["semana"] == 30 and detalle["pronostico"]["desactualizado"] is True
